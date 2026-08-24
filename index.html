@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hype Club - Sistema Online (PDV & Estoque)</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  
+  <!-- React & ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #0C0C0E;
+      color: #F5F4F0;
+      font-family: 'Inter', -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    #root {
+      width: 100%;
+      max-width: 1180px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #141417;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2C2C31;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3D3D44;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const CATALOGO = {
+      "Oversized": [
+        {"marca": "NIKE", "modelo": "Sportwear", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "Facão", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "dourado", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "1972", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "tenis", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "air", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "box", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "rasgo", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "NIKE", "modelo": "nocta", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "localizada", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "superstar", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "folhas", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "basketball", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "sola", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "chavarria", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "chavarria flor", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ADIDAS", "modelo": "2 logos", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ESSENCIAL", "modelo": "FOD", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ESSENCIAL", "modelo": "FOD menor", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "ZARA", "modelo": "liso", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "air peito", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "jordan jesus", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "jordan costas", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "quadro", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "3d", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "relevo", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "jordan peito", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "assinatura", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "boxy", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "JORDAN", "modelo": "jordan air", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "AMIRI", "modelo": "los angeles", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "HELLSTAR", "modelo": "peito", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "CHORME HEARTS", "modelo": "cruz", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "CHORME HEARTS", "modelo": "3 cruzes", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "CHORME HEARTS", "modelo": "costas", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "CHORME HEARTS", "modelo": "símbolos", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "BALENCIAGA", "modelo": "beverly hills", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "BALENCIAGA", "modelo": "paris", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "BALENCIAGA", "modelo": "tesoura", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "BALENCIAGA", "modelo": "2025", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "BALENCIAGA", "modelo": "1", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "off white", "modelo": "veludo", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "off white", "modelo": "X costas", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "off white", "modelo": "mãozinha", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "off white", "modelo": "andré", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]},
+        {"marca": "off white", "modelo": "planetas", "cores": ["Preto", "Off", "Azul Royal", "Azul Marinho", "Verde", "Verde Agua", "Caqui", "Vermelho", "Marrom"]}
+      ],
+      "Calças": [
+        {"marca": "NIKE", "modelo": "veludo", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "NIKE", "modelo": "social big", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "NIKE", "modelo": "ripstop", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "JORDAN", "modelo": "veludo", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "JORDAN", "modelo": "alfaiataria", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "JORDAN", "modelo": "ripstop", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]}
+      ],
+      "Bermudas": [
+        {"marca": "NIKE", "modelo": "moving", "cores": ["branco", "preto", "verde"]},
+        {"marca": "NIKE", "modelo": "nocta", "cores": ["branco", "preto", "verde"]},
+        {"marca": "ADIDAS", "modelo": "basket", "cores": ["branco", "preto", "verde"]}
+      ],
+      "Shorts": [
+        {"marca": "ZARA", "modelo": "sarja", "cores": ["branco", "preto", "chumbo"]},
+        {"marca": "TOMMY", "modelo": "linho", "cores": ["verde", "cinza"]}
+      ],
+      "Bonés": [
+        {"marca": "NIKE", "modelo": "just do it", "cores": ["preto", "vermelho"]},
+        {"marca": "NIKE", "modelo": "barcelona", "cores": ["marinho"]},
+        {"marca": "NIKE", "modelo": "swoosh central", "cores": ["preto"]},
+        {"marca": "NIKE", "modelo": "NIKE central", "cores": ["preto"]},
+        {"marca": "NIKE", "modelo": "aba torta", "cores": ["preto / laranja"]},
+        {"marca": "NIKE", "modelo": "nike SB", "cores": ["preto"]},
+        {"marca": "ADIDAS", "modelo": "listra lateral", "cores": ["marinho", "cinza"]},
+        {"marca": "ADIDAS", "modelo": "adidas central", "cores": ["preto"]},
+        {"marca": "ADIDAS", "modelo": "aba torta", "cores": ["amarelo"]},
+        {"marca": "ADIDAS", "modelo": "dry fit", "cores": ["marinho", "cinza"]},
+        {"marca": "JORDAN", "modelo": "air", "cores": ["verde"]},
+        {"marca": "JORDAN", "modelo": "jordan central", "cores": ["preto"]},
+        {"marca": "JORDAN", "modelo": "aba torta", "cores": ["vermelho"]},
+        {"marca": "JORDAN", "modelo": "23", "cores": ["preto"]},
+        {"marca": "HIGH", "modelo": "disney", "cores": ["marinho"]},
+        {"marca": "HIGH", "modelo": "high", "cores": ["cinza/rosa"]},
+        {"marca": "NEW ERA", "modelo": "aba torta", "cores": ["azul", "verde"]}
+      ],
+      "Blusa": [
+        {"marca": "NIKE", "modelo": "canguru nike peito", "cores": ["preto"]},
+        {"marca": "NIKE", "modelo": "zíper", "cores": ["cinza"]},
+        {"marca": "ESSENCIALS", "modelo": "careca", "cores": ["cinza", "branco"]},
+        {"marca": "X", "modelo": "liso", "cores": ["preto"]}
+      ],
+      "Meia": [
+        {"marca": "NIKE", "modelo": "cano alto", "cores": ["branco", "preto", "vermelho", "caqui", "verde", "azul", "pintada"]},
+        {"marca": "JORDAN", "modelo": "cano alto", "cores": ["branco", "preto", "vermelho", "caqui", "verde", "azul", "pintada"]},
+        {"marca": "ADIDAS", "modelo": "cano alto", "cores": ["branco", "preto", "vermelho", "caqui", "verde", "azul", "pintada"]},
+        {"marca": "ALO", "modelo": "cano alto", "cores": ["branco", "preto", "vermelho", "caqui", "verde", "azul", "pintada"]}
+      ],
+      "Croped": [
+        {"marca": "FRED PERRY", "modelo": "cropped", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]},
+        {"marca": "FRED PERRY", "modelo": "regatinha", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]},
+        {"marca": "ALO", "modelo": "cropped", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]},
+        {"marca": "ALO", "modelo": "regatinha", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]},
+        {"marca": "MIU MIU", "modelo": "cropped", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]},
+        {"marca": "MIU MIU", "modelo": "regatinha", "cores": ["branco", "preto", "cinza", "caqui", "vermelho", "azul marinho", "azul bebe"]}
+      ],
+      "Camisetas": [
+        {"marca": "FRED PERRY", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "TOMMY", "modelo": "geral", "cores": ["branco", "preto", "petroleo", "caqui", "verde", "azul marinho", "cinza"]},
+        {"marca": "LACOSTE", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "LOUIS VUITTON", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "ARMANI", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "BOSS", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "DIESEL", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "BALMAIN", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "AMIRI", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "OSKLEN", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "CASA BLANCA", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "ESSENTIALS", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "CALVIN KLEIN", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]},
+        {"marca": "RALPH LAUREN", "modelo": "geral", "cores": ["branco", "preto", "azul", "vermelho", "verde", "cinza", "caqui"]}
+      ],
+      "Chinelos": [
+        {"marca": "CALVIN KLEIN", "modelo": "chinelo", "cores": ["azul", "preto", "branco", "amarelo", "verde", "rosa", "marrom"]},
+        {"marca": "HAVAIANA MASCULINA", "modelo": "chinelo", "cores": ["azul", "preto", "branco", "amarelo", "verde", "rosa", "marrom"]},
+        {"marca": "HAVAIANA FEMININA", "modelo": "chinelo", "cores": ["azul", "preto", "branco", "amarelo", "verde", "rosa", "marrom"]}
+      ],
+      "Over feminina": [
+        {"marca": "BALENCIAGA", "modelo": "balenciaga", "cores": ["branco", "preto", "vermelho", "azul", "off"]},
+        {"marca": "ADIDAS", "modelo": "florida", "cores": ["branco", "preto", "vermelho", "azul", "off"]},
+        {"marca": "ADIDAS", "modelo": "costura", "cores": ["branco", "preto", "vermelho", "azul", "off"]}
+      ]
+    };
+
+    const CATEGORIAS = Object.keys(CATALOGO);
+    const TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'Único', '37/38', '39/40', '41/42', '43/44'];
+    const FORMAS_PAGAMENTO = [
+      { id: 'Dinheiro (À vista)', icon: 'ti-cash', label: 'Dinheiro' },
+      { id: 'Pix (À vista)', icon: 'ti-qrcode', label: 'Pix' },
+      { id: 'Cartão de Débito', icon: 'ti-credit-card', label: 'Débito' },
+      { id: 'Cartão de Crédito', icon: 'ti-credit-card-filled', label: 'Crédito' }
+    ];
+
+    const LIMITE_ESTOQUE_BAIXO = 3;
+
+    const T = {
+      bgPage: '#0C0C0E',
+      bgCard: '#1A1A1E',
+      bgCardHover: '#212126',
+      border: '#2C2C31',
+      borderStrong: '#3D3D44',
+      textPrimary: '#F5F4F0',
+      textSecondary: '#9C9BA3',
+      textMuted: '#65646B',
+      pink: '#E91E8C',
+      orange: '#FF6A00',
+      amber: '#FFC107',
+      danger: '#FF5A5A',
+      success: '#3DD68C',
+      cyan: '#00E5FF',
+      gradient: 'linear-gradient(135deg, #E91E8C 0%, #FF6A00 65%, #FFC107 100%)'
+    };
+
+    function fmtMoeda(v) {
+      return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function EstoqueApp() {
+      const [token, setToken] = useState(localStorage.getItem('hype_auth_token') || '');
+      const [senhaInput, setSenhaInput] = useState('');
+      const [erroLogin, setErroLogin] = useState('');
+      const [loadingLogin, setLoadingLogin] = useState(false);
+
+      const [aba, setAba] = useState('pdv');
+      const [itens, setItens] = useState([]);
+      const [vendas, setVendas] = useState([]);
+      const [movimentos, setMovimentos] = useState([]);
+      const [carregando, setCarregando] = useState(false);
+      const [erro, setErro] = useState('');
+      const [sucesso, setSucesso] = useState('');
+
+      const [busca, setBusca] = useState('');
+      const [filtroCategoria, setFiltroCategoria] = useState('');
+      const [somenteEstoqueBaixo, setSomenteEstoqueBaixo] = useState(false);
+
+      const [novo, setNovo] = useState({
+        categoria: '', marca: '', modelo: '', cor: '', tamanho: 'M',
+        quantidade: '', custo: '', venda: ''
+      });
+
+      const [pdvBusca, setPdvBusca] = useState('');
+      const [carrinho, setCarrinho] = useState([]);
+      const [clienteNome, setClienteNome] = useState('');
+      const [clienteContato, setClienteContato] = useState('');
+      const [formaPagamento, setFormaPagamento] = useState('Pix (À vista)');
+      const [desconto, setDesconto] = useState(0);
+      const [obsVenda, setObsVenda] = useState('');
+      const [finalizandoVenda, setFinalizandoVenda] = useState(false);
+      const [vendaSucessoModal, setVendaSucessoModal] = useState(null);
+
+      // Wrapper autenticado de fetch
+      async function apiFetch(url, options = {}) {
+        const headers = options.headers || {};
+        headers['X-Auth-Token'] = token;
+        const res = await fetch(url, { ...options, headers });
+        if (res.status === 401) {
+          localStorage.removeItem('hype_auth_token');
+          setToken('');
+          throw new Error('Sessão expirada. Faça login novamente.');
+        }
+        return res.json();
+      }
+
+      async function fazerLogin(e) {
+        if (e) e.preventDefault();
+        if (!senhaInput) return;
+        setLoadingLogin(true);
+        setErroLogin('');
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: senhaInput })
+          });
+          const data = await res.json();
+          if (res.ok && data.token) {
+            localStorage.setItem('hype_auth_token', data.token);
+            setToken(data.token);
+            setSenhaInput('');
+          } else {
+            setErroLogin(data.message || 'Senha incorreta.');
+          }
+        } catch (err) {
+          setErroLogin('Erro ao conectar ao servidor.');
+        } finally {
+          setLoadingLogin(false);
+        }
+      }
+
+      function fazerLogout() {
+        localStorage.removeItem('hype_auth_token');
+        setToken('');
+        setCarrinho([]);
+      }
+
+      async function carregarDados() {
+        if (!token) return;
+        setCarregando(true);
+        try {
+          const [resItens, resVendas, resMovs] = await Promise.all([
+            apiFetch('/api/itens'),
+            apiFetch('/api/vendas'),
+            apiFetch('/api/movimentacoes')
+          ]);
+          setItens(resItens || []);
+          setVendas(resVendas || []);
+          setMovimentos(resMovs || []);
+        } catch (e) {
+          setErro(e.message || 'Erro ao carregar dados do banco.');
+        } finally {
+          setCarregando(false);
+        }
+      }
+
+      useEffect(() => {
+        if (token) {
+          carregarDados();
+        }
+      }, [token]);
+
+      // PDV Carrinho
+      const subtotalCarrinho = useMemo(() => {
+        return carrinho.reduce((acc, i) => acc + (i.preco * i.quantidade), 0);
+      }, [carrinho]);
+
+      const totalFinalCarrinho = useMemo(() => {
+        return Math.max(0, subtotalCarrinho - (Number(desconto) || 0));
+      }, [subtotalCarrinho, desconto]);
+
+      function adicionarAoCarrinho(itemEstoque) {
+        if (!itemEstoque) return;
+        const idAlvo = itemEstoque.id;
+        const itemNoCarrinho = carrinho.find(c => c.itemId === idAlvo);
+        const qtdAtualNoCarrinho = itemNoCarrinho ? itemNoCarrinho.quantidade : 0;
+
+        if (qtdAtualNoCarrinho + 1 > itemEstoque.quantidade) {
+          alert(`Estoque insuficiente! Disponível: ${itemEstoque.quantidade}.`);
+          return;
+        }
+
+        if (itemNoCarrinho) {
+          setCarrinho(carrinho.map(c => c.itemId === idAlvo ? { ...c, quantidade: c.quantidade + 1 } : c));
+        } else {
+          setCarrinho([...carrinho, {
+            itemId: itemEstoque.id,
+            nome: `${itemEstoque.marca} ${itemEstoque.modelo}`,
+            detalhe: `${itemEstoque.categoria} · ${itemEstoque.cor} · Tam ${itemEstoque.tamanho}`,
+            preco: Number(itemEstoque.venda) || 0,
+            quantidade: 1,
+            estoqueDisponivel: itemEstoque.quantidade
+          }]);
+        }
+      }
+
+      function alterarQtdCarrinho(itemId, novaQtd) {
+        const itemEstoque = itens.find(i => i.id === itemId);
+        if (!itemEstoque) return;
+        const val = parseInt(novaQtd);
+        if (val <= 0) {
+          setCarrinho(carrinho.filter(c => c.itemId !== itemId));
+          return;
+        }
+        if (val > itemEstoque.quantidade) {
+          alert(`Estoque máximo disponível: ${itemEstoque.quantidade}`);
+          return;
+        }
+        setCarrinho(carrinho.map(c => c.itemId === itemId ? { ...c, quantidade: val } : c));
+      }
+
+      async function finalizarVenda() {
+        if (carrinho.length === 0) {
+          alert('Adicione ao menos uma peça ao carrinho.');
+          return;
+        }
+        setFinalizandoVenda(true);
+        try {
+          const payload = {
+            cliente_nome: clienteNome || 'Cliente Balcão',
+            cliente_contato: clienteContato,
+            forma_pagamento: formaPagamento,
+            carrinho: carrinho,
+            desconto: Number(desconto) || 0,
+            obs: obsVenda
+          };
+          const res = await apiFetch('/api/vendas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.status === 'success') {
+            setVendaSucessoModal({
+              vendaId: res.venda_id,
+              cliente: clienteNome || 'Cliente Balcão',
+              total: res.valor_final,
+              forma: formaPagamento,
+              itens: [...carrinho]
+            });
+            setCarrinho([]);
+            setClienteNome('');
+            setClienteContato('');
+            setDesconto(0);
+            setObsVenda('');
+            await carregarDados();
+          } else {
+            alert(res.message || 'Erro ao realizar a venda.');
+          }
+        } catch (e) {
+          alert(e.message || 'Erro ao finalizar venda.');
+        } finally {
+          setFinalizandoVenda(false);
+        }
+      }
+
+      async function cancelarVenda(vendaId) {
+        if (!confirm('Deseja realmente estornar esta venda e devolver as peças ao estoque?')) return;
+        try {
+          const res = await apiFetch('/api/vendas/cancelar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ venda_id: vendaId })
+          });
+          if (res.status === 'success') {
+            setSucesso('Venda cancelada e estoque estornado!');
+            setTimeout(() => setSucesso(''), 4000);
+            await carregarDados();
+          }
+        } catch (e) {
+          alert(e.message || 'Erro ao cancelar venda.');
+        }
+      }
+
+      const itensParaPDV = useMemo(() => {
+        if (!pdvBusca) return itens.filter(i => i.quantidade > 0).slice(0, 15);
+        const q = pdvBusca.toLowerCase();
+        return itens.filter(i => {
+          const texto = `${i.marca} ${i.modelo} ${i.cor} ${i.categoria} ${i.tamanho}`.toLowerCase();
+          return texto.includes(q) && i.quantidade > 0;
+        }).slice(0, 20);
+      }, [itens, pdvBusca]);
+
+      const metricasVendas = useMemo(() => {
+        const totalVendido = vendas.reduce((s, v) => s + (Number(v.valor_final) || 0), 0);
+        const totalQtdVendas = vendas.length;
+        const totalCartao = vendas.filter(v => v.forma_pagamento.includes('Cartão')).reduce((s, v) => s + Number(v.valor_final), 0);
+        const totalAvista = vendas.filter(v => v.forma_pagamento.includes('À vista') || v.forma_pagamento.includes('Dinheiro') || v.forma_pagamento.includes('Pix')).reduce((s, v) => s + Number(v.valor_final), 0);
+        return { totalVendido, totalQtdVendas, totalCartao, totalAvista };
+      }, [vendas]);
+
+      const marcasDisponiveis = useMemo(() => {
+        if (!novo.categoria) return [];
+        const marcas = new Set(CATALOGO[novo.categoria].map(i => i.marca));
+        return Array.from(marcas);
+      }, [novo.categoria]);
+
+      const modelosDaMarca = useMemo(() => {
+        if (!novo.categoria || !novo.marca) return [];
+        return CATALOGO[novo.categoria].filter(i => i.marca === novo.marca);
+      }, [novo.categoria, novo.marca]);
+
+      const coresDoModelo = useMemo(() => {
+        const found = modelosDaMarca.find(i => i.modelo === novo.modelo);
+        return found ? found.cores : [];
+      }, [modelosDaMarca, novo.modelo]);
+
+      async function adicionarItem() {
+        if (!novo.categoria || !novo.marca || !novo.modelo || !novo.cor) {
+          alert('Preencha os campos obrigatórios.');
+          return;
+        }
+        try {
+          await apiFetch('/api/itens', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(novo)
+          });
+          setSucesso('Peça salva no banco!');
+          setTimeout(() => setSucesso(''), 3000);
+          setNovo({ categoria: novo.categoria, marca: '', modelo: '', cor: '', tamanho: 'M', quantidade: '', custo: '', venda: '' });
+          await carregarDados();
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+
+      async function atualizarItem(id, campo, valor) {
+        setItens(prev => prev.map(i => i.id === id ? { ...i, [campo]: valor } : i));
+        try {
+          await apiFetch('/api/itens/atualizar_campo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, campo, valor })
+          });
+        } catch (e) {}
+      }
+
+      async function removerItem(id) {
+        if (!confirm('Deseja realmente remover esta peça?')) return;
+        try {
+          await apiFetch('/api/itens/remover', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+          });
+          await carregarDados();
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+
+      const itensFiltrados = useMemo(() => {
+        return itens.filter(i => {
+          if (filtroCategoria && i.categoria !== filtroCategoria) return false;
+          if (somenteEstoqueBaixo && i.quantidade > LIMITE_ESTOQUE_BAIXO) return false;
+          if (busca) {
+            const q = busca.toLowerCase();
+            const alvo = `${i.marca} ${i.modelo} ${i.cor} ${i.categoria}`.toLowerCase();
+            if (!alvo.includes(q)) return false;
+          }
+          return true;
+        });
+      }, [itens, busca, filtroCategoria, somenteEstoqueBaixo]);
+
+      const totaisEstoque = useMemo(() => {
+        const totalPecas = itens.reduce((s, i) => s + (Number(i.quantidade) || 0), 0);
+        const valorCusto = itens.reduce((s, i) => s + ((Number(i.quantidade) || 0) * (Number(i.custo) || 0)), 0);
+        const valorVenda = itens.reduce((s, i) => s + ((Number(i.quantidade) || 0) * (Number(i.venda) || 0)), 0);
+        const baixoEstoque = itens.filter(i => i.quantidade <= LIMITE_ESTOQUE_BAIXO && i.quantidade > 0).length;
+        return { totalPecas, valorCusto, valorVenda, baixoEstoque };
+      }, [itens]);
+
+      async function baixarBackup() {
+        try {
+          const data = await apiFetch('/api/backup');
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `backup_hype_club_${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+        } catch (e) {
+          alert('Erro ao gerar backup.');
+        }
+      }
+
+      const fontBody = "'Inter', -apple-system, sans-serif";
+      const fontDisplay = "'Archivo Black', 'Inter', sans-serif";
+
+      const wrap = {
+        fontFamily: fontBody, background: T.bgPage, color: T.textPrimary,
+        borderRadius: 16, padding: '1.5rem', width: '100%'
+      };
+
+      const inputBase = {
+        width: '100%', background: '#141417', border: `1px solid ${T.border}`,
+        borderRadius: 8, color: T.textPrimary, fontFamily: fontBody,
+        fontSize: 13, padding: '9px 10px', outline: 'none'
+      };
+
+      const selectBase = { ...inputBase, appearance: 'auto' };
+      const labelStyle = { fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, display: 'block', marginBottom: 6 };
+      const fieldWrap = { marginBottom: 14 };
+
+      const ghostBtn = {
+        background: 'transparent', border: `1px solid ${T.border}`, borderRadius: 8,
+        color: T.textSecondary, fontFamily: fontBody, fontSize: 13, fontWeight: 500,
+        padding: '9px 14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
+      };
+
+      const primaryBtn = {
+        background: T.gradient, border: 'none', borderRadius: 8, color: '#0C0C0E',
+        fontFamily: fontBody, fontSize: 13, fontWeight: 700, padding: '10px 18px', cursor: 'pointer',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6
+      };
+
+      // TELA DE LOGIN (PROTEÇÃO POR SENHA)
+      if (!token) {
+        return (
+          <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: '2.5rem', maxWidth: 380, width: '100%', textAlign: 'center' }}>
+              <div style={{
+                width: 64, height: 64, borderRadius: '50%', margin: '0 auto 16px',
+                background: 'conic-gradient(from 200deg, #E91E8C, #FF6A00, #FFC107, #E91E8C)',
+                padding: 3, display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <div style={{
+                  width: '100%', height: '100%', borderRadius: '50%', background: '#fff',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'
+                }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: '#111', lineHeight: 1 }}>hype.</span>
+                  <span style={{ fontSize: 7, color: '#111', letterSpacing: 2 }}>CLUB</span>
+                </div>
+              </div>
+
+              <h2 style={{ fontSize: 20, fontFamily: fontDisplay, marginBottom: 4 }}>Acesso Restrito</h2>
+              <p style={{ fontSize: 13, color: T.textMuted, marginBottom: 20 }}>Digite a senha da loja para entrar</p>
+
+              <form onSubmit={fazerLogin}>
+                <div style={{ marginBottom: 14 }}>
+                  <input
+                    type="password"
+                    placeholder="Senha de acesso..."
+                    value={senhaInput}
+                    onChange={e => setSenhaInput(e.target.value)}
+                    style={{ ...inputBase, fontSize: 14, padding: '12px', textAlign: 'center' }}
+                    autoFocus
+                  />
+                </div>
+
+                {erroLogin && (
+                  <div style={{ color: T.danger, fontSize: 12, marginBottom: 14 }}>{erroLogin}</div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loadingLogin}
+                  style={{ ...primaryBtn, width: '100%', padding: '12px', fontSize: 14 }}
+                >
+                  <i className="ti ti-lock-open"></i> {loadingLogin ? 'Entrando...' : 'Entrar no Sistema'}
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      function TabButton({ tabKey, label, icon, badge }) {
+        const active = aba === tabKey;
+        return (
+          <button
+            onClick={() => setAba(tabKey)}
+            style={{
+              flex: '1 1 auto', padding: '12px 14px', fontSize: 12, fontWeight: 700,
+              letterSpacing: '0.04em', textTransform: 'uppercase',
+              background: active ? T.bgCardHover : 'transparent',
+              border: active ? `1px solid ${T.borderStrong}` : `1px solid transparent`,
+              borderRadius: 10, color: active ? T.textPrimary : T.textMuted,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+              cursor: 'pointer', fontFamily: fontBody, position: 'relative'
+            }}
+          >
+            <i className={`ti ${icon}`} style={{ fontSize: 16 }}></i>
+            {label}
+            {badge !== undefined && (
+              <span style={{ background: T.pink, color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 800 }}>
+                {badge}
+              </span>
+            )}
+            {active && (
+              <span style={{
+                position: 'absolute', bottom: -1, left: 10, right: 10, height: 2,
+                background: T.gradient, borderRadius: 2
+              }} />
+            )}
+          </button>
+        );
+      }
+
+      function StatCard({ label, value, sub, tone }) {
+        const toneColor = tone === 'warning' ? T.amber : tone === 'cyan' ? T.cyan : tone === 'success' ? T.success : T.textPrimary;
+        return (
+          <div style={{
+            background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12,
+            padding: '1rem 1.1rem', position: 'relative', overflow: 'hidden'
+          }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: T.gradient, opacity: tone ? 1 : 0.4 }} />
+            <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, margin: '4px 0 6px' }}>{label}</p>
+            <p style={{ fontSize: 22, fontWeight: 700, margin: 0, color: toneColor, fontFamily: fontDisplay }}>{value}</p>
+            {sub && <p style={{ fontSize: 11, color: T.textSecondary, margin: '4px 0 0' }}>{sub}</p>}
+          </div>
+        );
+      }
+
+      return (
+        <div style={wrap}>
+          {/* Header Superior */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: '50%', flexShrink: 0,
+                background: 'conic-gradient(from 200deg, #E91E8C, #FF6A00, #FFC107, #E91E8C)',
+                padding: 3, display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <div style={{
+                  width: '100%', height: '100%', borderRadius: '50%', background: '#fff',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'
+                }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#111', lineHeight: 1 }}>hype.</span>
+                  <span style={{ fontSize: 6.5, color: '#111', letterSpacing: 2 }}>CLUB</span>
+                </div>
+              </div>
+              <div>
+                <p style={{ fontSize: 20, fontWeight: 400, margin: 0, fontFamily: fontDisplay }}>HYPE CLUB</p>
+                <p style={{ fontSize: 12, color: T.success, margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <i className="ti ti-shield-check"></i> Sistema Online Seguro
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={baixarBackup} style={ghostBtn}>
+                <i className="ti ti-download"></i> Backup (.json)
+              </button>
+              <button onClick={fazerLogout} title="Sair do sistema" style={{ ...ghostBtn, color: T.danger }}>
+                <i className="ti ti-logout"></i> Sair
+              </button>
+            </div>
+          </div>
+
+          {erro && (
+            <div style={{ background: 'rgba(255,90,90,0.1)', border: `1px solid ${T.danger}`, color: T.danger, padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+              {erro}
+            </div>
+          )}
+
+          {sucesso && (
+            <div style={{ background: 'rgba(61,214,140,0.1)', border: `1px solid ${T.success}`, color: T.success, padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+              {sucesso}
+            </div>
+          )}
+
+          {/* Abas Principais */}
+          <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: T.bgCard, padding: 5, borderRadius: 12, border: `1px solid ${T.border}` }}>
+            <TabButton tabKey="pdv" label="Frente de Caixa (PDV)" icon="ti-shopping-cart" badge={carrinho.length > 0 ? carrinho.length : undefined} />
+            <TabButton tabKey="historico_vendas" label="Histórico de Vendas" icon="ti-receipt" badge={vendas.length} />
+            <TabButton tabKey="estoque" label="Estoque Geral" icon="ti-box" />
+            <TabButton tabKey="adicionar" label="Nova Peça" icon="ti-plus" />
+          </div>
+
+          {/* 1. PDV */}
+          {aba === 'pdv' && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 16 }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.25rem' }}>
+                <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="ti ti-search" style={{ color: T.orange }}></i> Selecionar Peça p/ Venda
+                </h3>
+
+                <input
+                  type="text"
+                  placeholder="Digitar marca, modelo, cor ou tamanho..."
+                  value={pdvBusca}
+                  onChange={e => setPdvBusca(e.target.value)}
+                  style={{ ...inputBase, fontSize: 14, padding: '11px 12px', marginBottom: 12 }}
+                  autoFocus
+                />
+
+                <div style={{ maxHeight: 380, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {itensParaPDV.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: T.textMuted }}>
+                      Nenhuma peça encontrada com estoque disponível.
+                    </div>
+                  ) : (
+                    itensParaPDV.map(item => (
+                      <div
+                        key={item.id}
+                        onClick={() => adicionarAoCarrinho(item)}
+                        style={{
+                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                          background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10,
+                          padding: '10px 12px', cursor: 'pointer', transition: '0.15s'
+                        }}
+                        onMouseEnter={e => e.currentTarget.style.borderColor = T.orange}
+                        onMouseLeave={e => e.currentTarget.style.borderColor = T.border}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: 13, color: T.textPrimary }}>
+                            {item.marca} {item.modelo}
+                          </div>
+                          <div style={{ fontSize: 12, color: T.textMuted }}>
+                            {item.categoria} · {item.cor} · <b style={{ color: T.textSecondary }}>Tam {item.tamanho}</b>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: T.success }}>
+                            {fmtMoeda(item.venda)}
+                          </div>
+                          <div style={{ fontSize: 11, color: item.quantidade <= LIMITE_ESTOQUE_BAIXO ? T.amber : T.textMuted }}>
+                            Estoque: {item.quantidade} un.
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Carrinho */}
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="ti ti-shopping-cart" style={{ color: T.pink }}></i> Carrinho de Compras
+                    </h3>
+                    {carrinho.length > 0 && (
+                      <button onClick={() => setCarrinho([])} style={{ background: 'transparent', border: 'none', color: T.danger, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>
+                        Limpar Carrinho
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 14, borderBottom: `1px solid ${T.border}`, paddingBottom: 8 }}>
+                    {carrinho.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: T.textMuted, fontSize: 13 }}>
+                        Nenhum item adicionado. Clique nos itens ao lado.
+                      </div>
+                    ) : (
+                      carrinho.map(c => (
+                        <div key={c.itemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
+                          <div style={{ flex: 1, paddingRight: 6 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600 }}>{c.nome}</div>
+                            <div style={{ fontSize: 11, color: T.textMuted }}>{c.detalhe}</div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <input
+                              type="number"
+                              min="1"
+                              max={c.estoqueDisponivel}
+                              value={c.quantidade}
+                              onChange={e => alterarQtdCarrinho(c.itemId, e.target.value)}
+                              style={{ ...inputBase, width: 44, padding: '4px 6px', textAlign: 'center', fontSize: 12 }}
+                            />
+                            <div style={{ width: 70, textAlign: 'right', fontSize: 13, fontWeight: 700 }}>
+                              {fmtMoeda(c.preco * c.quantidade)}
+                            </div>
+                            <button
+                              onClick={() => setCarrinho(carrinho.filter(i => i.itemId !== c.itemId))}
+                              style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer' }}
+                            >
+                              <i className="ti ti-x"></i>
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8, marginBottom: 10 }}>
+                    <div>
+                      <label style={labelStyle}>Nome do Cliente</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: João Silva"
+                        value={clienteNome}
+                        onChange={e => setClienteNome(e.target.value)}
+                        style={inputBase}
+                      />
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Contato</label>
+                      <input
+                        type="text"
+                        placeholder="(14) 99999-9999"
+                        value={clienteContato}
+                        onChange={e => setClienteContato(e.target.value)}
+                        style={inputBase}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={labelStyle}>Forma de Pagamento</label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                      {FORMAS_PAGAMENTO.map(fp => {
+                        const sel = formaPagamento === fp.id;
+                        return (
+                          <button
+                            key={fp.id}
+                            type="button"
+                            onClick={() => setFormaPagamento(fp.id)}
+                            style={{
+                              background: sel ? 'rgba(233,30,140,0.15)' : '#141417',
+                              border: sel ? `1px solid ${T.pink}` : `1px solid ${T.border}`,
+                              borderRadius: 8, padding: '8px 4px', color: sel ? T.pink : T.textSecondary,
+                              fontFamily: fontBody, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4
+                            }}
+                          >
+                            <i className={`ti ${fp.icon}`}></i>
+                            {fp.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+                    <div>
+                      <label style={labelStyle}>Desconto (R$)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={desconto}
+                        onChange={e => setDesconto(e.target.value)}
+                        style={{ ...inputBase, textAlign: 'right' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Observação</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: parcelado..."
+                        value={obsVenda}
+                        onChange={e => setObsVenda(e.target.value)}
+                        style={inputBase}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '12px 14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.textMuted, marginBottom: 4 }}>
+                    <span>Subtotal:</span>
+                    <span>{fmtMoeda(subtotalCarrinho)}</span>
+                  </div>
+                  {Number(desconto) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.danger, marginBottom: 4 }}>
+                      <span>Desconto:</span>
+                      <span>- {fmtMoeda(desconto)}</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 700, margin: '8px 0 12px' }}>
+                    <span>Total a Pagar:</span>
+                    <span style={{ color: T.success, fontFamily: fontDisplay, fontSize: 24 }}>{fmtMoeda(totalFinalCarrinho)}</span>
+                  </div>
+
+                  <button
+                    onClick={finalizarVenda}
+                    disabled={finalizandoVenda || carrinho.length === 0}
+                    style={{ ...primaryBtn, width: '100%', padding: '13px', fontSize: 14 }}
+                  >
+                    <i className="ti ti-check"></i>
+                    {finalizandoVenda ? 'Gravando...' : 'Confirmar e Finalizar Venda'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. Histórico */}
+          {aba === 'historico_vendas' && (
+            <div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 20 }}>
+                <StatCard label="Faturamento Total" value={fmtMoeda(metricasVendas.totalVendido)} tone="success" />
+                <StatCard label="Total de Vendas" value={`${metricasVendas.totalQtdVendas} vendas`} />
+                <StatCard label="Vendas À Vista / Pix" value={fmtMoeda(metricasVendas.totalAvista)} sub="Dinheiro & Pix" />
+                <StatCard label="Vendas no Cartão" value={fmtMoeda(metricasVendas.totalCartao)} tone="cyan" sub="Crédito & Débito" />
+              </div>
+
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden' }}>
+                <div style={{ padding: '1rem 1.25rem', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase' }}>Registro de Vendas Online</h3>
+                  <span style={{ fontSize: 12, color: T.textMuted }}>{vendas.length} registros</span>
+                </div>
+
+                {vendas.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: T.textMuted }}>
+                    Nenhuma venda registrada ainda.
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ background: '#141417', borderBottom: `1px solid ${T.border}` }}>
+                          <th style={{ textAlign: 'left', padding: '12px 14px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Data / Hora</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Cliente</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Itens Vendidos</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Pagamento</th>
+                          <th style={{ textAlign: 'right', padding: '12px 14px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Valor Total</th>
+                          <th style={{ padding: '12px 10px', width: 40 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {vendas.map((v, idx) => (
+                          <tr key={v.id} style={{ borderBottom: idx === vendas.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
+                            <td style={{ padding: '12px 14px', color: T.textSecondary }}>
+                              <div style={{ fontWeight: 600, color: T.textPrimary }}>
+                                {new Date(v.data_hora).toLocaleDateString('pt-BR')}
+                              </div>
+                              <div style={{ fontSize: 11, color: T.textMuted }}>
+                                {new Date(v.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <div style={{ fontWeight: 600, color: T.textPrimary }}>{v.cliente_nome}</div>
+                              {v.cliente_contato && <div style={{ fontSize: 11, color: T.textMuted }}>{v.cliente_contato}</div>}
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              {v.itens && v.itens.map((it, iIdx) => (
+                                <div key={iIdx} style={{ fontSize: 12, marginBottom: 2 }}>
+                                  <b style={{ color: T.orange }}>{it.quantidade}x</b> {it.marca} {it.modelo} <span style={{ color: T.textMuted }}>({it.cor} · {it.tamanho})</span>
+                                </div>
+                              ))}
+                              {v.obs && <div style={{ fontSize: 11, color: T.amber, marginTop: 4 }}>Obs: {v.obs}</div>}
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                                background: v.forma_pagamento.includes('Cartão') ? 'rgba(0,229,255,0.1)' : 'rgba(61,214,140,0.1)',
+                                color: v.forma_pagamento.includes('Cartão') ? T.cyan : T.success,
+                                border: `1px solid ${v.forma_pagamento.includes('Cartão') ? T.cyan : T.success}40`
+                              }}>
+                                {v.forma_pagamento}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary }}>
+                                {fmtMoeda(v.valor_final)}
+                              </div>
+                              {v.desconto > 0 && (
+                                <div style={{ fontSize: 11, color: T.danger }}>Desc: -{fmtMoeda(v.desconto)}</div>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 10px', textAlign: 'right' }}>
+                              <button
+                                title="Estornar venda"
+                                onClick={() => cancelarVenda(v.id)}
+                                style={{ ...ghostBtn, padding: '6px 8px', color: T.textMuted }}
+                              >
+                                <i className="ti ti-rotate-clockwise"></i>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 3. Estoque */}
+          {aba === 'estoque' && (
+            <div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 20 }}>
+                <StatCard label="Peças em estoque" value={totaisEstoque.totalPecas} />
+                <StatCard label="Valor em custo" value={fmtMoeda(totaisEstoque.valorCusto)} />
+                <StatCard label="Valor em venda" value={fmtMoeda(totaisEstoque.valorVenda)} />
+                <StatCard label="Estoque baixo" value={totaisEstoque.baixoEstoque} tone={totaisEstoque.baixoEstoque > 0 ? 'warning' : undefined} />
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input
+                  type="text" placeholder="Buscar marca, modelo, cor…"
+                  value={busca} onChange={e => setBusca(e.target.value)}
+                  style={{ ...inputBase, flex: '1 1 200px' }}
+                />
+                <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)} style={{ ...selectBase, minWidth: 150, width: 'auto' }}>
+                  <option value="">Todas categorias</option>
+                  {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <button
+                  onClick={() => setSomenteEstoqueBaixo(v => !v)}
+                  style={{
+                    ...ghostBtn,
+                    background: somenteEstoqueBaixo ? 'rgba(255,193,7,0.12)' : 'transparent',
+                    color: somenteEstoqueBaixo ? T.amber : T.textSecondary,
+                    borderColor: somenteEstoqueBaixo ? T.amber : T.border
+                  }}
+                >
+                  Estoque baixo
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto', border: `1px solid ${T.border}`, borderRadius: 12 }}>
+                <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ borderBottom: `1px solid ${T.border}`, background: T.bgCard }}>
+                      <th style={{ textAlign: 'left', padding: '10px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Peça</th>
+                      <th style={{ textAlign: 'left', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Tam.</th>
+                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Qtd.</th>
+                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Custo (R$)</th>
+                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Venda (R$)</th>
+                      <th style={{ padding: '10px 10px' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itensFiltrados.map((i, idx) => (
+                      <tr key={i.id} style={{ borderBottom: idx === itensFiltrados.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
+                        <td style={{ padding: '8px 10px' }}>
+                          <div style={{ fontWeight: 600 }}>{i.marca} {i.modelo}</div>
+                          <div style={{ color: T.textMuted, fontSize: 12 }}>{i.categoria} · {i.cor}</div>
+                        </td>
+                        <td style={{ padding: '4px 4px' }}>
+                          <select
+                            value={i.tamanho}
+                            onChange={e => atualizarItem(i.id, 'tamanho', e.target.value)}
+                            style={{ ...selectBase, width: 72, fontSize: 12, padding: '5px 6px' }}
+                          >
+                            {TAMANHOS.map(t => <option key={t} value={t}>{t}</option>)}
+                          </select>
+                        </td>
+                        <td style={{ padding: '4px 4px' }}>
+                          <input
+                            type="number" min="0" step="1" value={i.quantidade}
+                            onChange={e => atualizarItem(i.id, 'quantidade', Math.max(0, parseInt(e.target.value) || 0))}
+                            style={{
+                              ...inputBase, width: 56, padding: '5px 6px', textAlign: 'right',
+                              color: i.quantidade === 0 ? T.danger : i.quantidade <= LIMITE_ESTOQUE_BAIXO ? T.amber : T.textPrimary
+                            }}
+                          />
+                        </td>
+                        <td style={{ padding: '4px 4px' }}>
+                          <input
+                            type="number" min="0" step="0.01" value={i.custo}
+                            onChange={e => atualizarItem(i.id, 'custo', Math.max(0, parseFloat(e.target.value) || 0))}
+                            style={{ ...inputBase, width: 74, padding: '5px 6px', textAlign: 'right' }}
+                          />
+                        </td>
+                        <td style={{ padding: '4px 4px' }}>
+                          <input
+                            type="number" min="0" step="0.01" value={i.venda}
+                            onChange={e => atualizarItem(i.id, 'venda', Math.max(0, parseFloat(e.target.value) || 0))}
+                            style={{ ...inputBase, width: 74, padding: '5px 6px', textAlign: 'right' }}
+                          />
+                        </td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          <button
+                            onClick={() => removerItem(i.id)}
+                            style={{ ...ghostBtn, padding: '5px 8px', color: T.textMuted }}
+                          >
+                            <i className="ti ti-trash"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 4. Cadastro */}
+          {aba === 'adicionar' && (
+            <div style={{ maxWidth: 460, background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.5rem', margin: '0 auto' }}>
+              <h3 style={{ fontSize: 15, fontWeight: 700, textTransform: 'uppercase', marginBottom: 14 }}>
+                Cadastrar Nova Peça no Estoque
+              </h3>
+
+              <div style={fieldWrap}>
+                <label style={labelStyle}>Categoria</label>
+                <select
+                  style={selectBase} value={novo.categoria}
+                  onChange={e => setNovo({ ...novo, categoria: e.target.value, marca: '', modelo: '', cor: '' })}
+                >
+                  <option value="">Selecione a categoria</option>
+                  {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={labelStyle}>Marca</label>
+                <select
+                  style={selectBase} value={novo.marca} disabled={!novo.categoria}
+                  onChange={e => setNovo({ ...novo, marca: e.target.value, modelo: '', cor: '' })}
+                >
+                  <option value="">Selecione a marca</option>
+                  {marcasDisponiveis.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={labelStyle}>Modelo</label>
+                <select
+                  style={selectBase} value={novo.modelo} disabled={!novo.marca}
+                  onChange={e => setNovo({ ...novo, modelo: e.target.value, cor: '' })}
+                >
+                  <option value="">Selecione o modelo</option>
+                  {modelosDaMarca.map(m => <option key={m.modelo} value={m.modelo}>{m.modelo}</option>)}
+                </select>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={labelStyle}>Cor</label>
+                <select
+                  style={selectBase} value={novo.cor} disabled={!novo.modelo}
+                  onChange={e => setNovo({ ...novo, cor: e.target.value })}
+                >
+                  <option value="">Selecione a cor</option>
+                  {coresDoModelo.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div style={fieldWrap}>
+                <label style={labelStyle}>Tamanho</label>
+                <select style={selectBase} value={novo.tamanho} onChange={e => setNovo({ ...novo, tamanho: e.target.value })}>
+                  {TAMANHOS.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
+                <div>
+                  <label style={labelStyle}>Qtd.</label>
+                  <input type="number" min="0" step="1" value={novo.quantidade} onChange={e => setNovo({ ...novo, quantidade: e.target.value })} placeholder="0" style={inputBase} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Custo (R$)</label>
+                  <input type="number" min="0" step="0.01" value={novo.custo} onChange={e => setNovo({ ...novo, custo: e.target.value })} placeholder="0,00" style={inputBase} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Venda (R$)</label>
+                  <input type="number" min="0" step="0.01" value={novo.venda} onChange={e => setNovo({ ...novo, venda: e.target.value })} placeholder="0,00" style={inputBase} />
+                </div>
+              </div>
+
+              <button onClick={adicionarItem} style={{ ...primaryBtn, width: '100%', padding: '12px' }}>
+                <i className="ti ti-plus"></i> Salvar no Banco
+              </button>
+            </div>
+          )}
+
+          {/* Modal Venda Realizada */}
+          {vendaSucessoModal && (
+            <div style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999
+            }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.success}`, borderRadius: 16, padding: '2rem', maxWidth: 420, width: '90%', textAlign: 'center' }}>
+                <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(61,214,140,0.15)', color: T.success, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                  <i className="ti ti-check" style={{ fontSize: 32 }}></i>
+                </div>
+                <h2 style={{ fontSize: 18, fontFamily: fontDisplay, marginBottom: 6 }}>Venda Realizada!</h2>
+                <p style={{ fontSize: 13, color: T.textSecondary, marginBottom: 16 }}>
+                  Venda gravada com sucesso e estoque atualizado.
+                </p>
+
+                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '12px', textAlign: 'left', marginBottom: 18, fontSize: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: T.textMuted }}>Cliente:</span>
+                    <b>{vendaSucessoModal.cliente}</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: T.textMuted }}>Pagamento:</span>
+                    <b style={{ color: T.cyan }}>{vendaSucessoModal.forma}</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `1px solid ${T.border}`, paddingTop: 6, marginTop: 6 }}>
+                    <span style={{ color: T.textMuted }}>Total Pago:</span>
+                    <b style={{ color: T.success, fontSize: 16 }}>{fmtMoeda(vendaSucessoModal.total)}</b>
+                  </div>
+                </div>
+
+                <button onClick={() => setVendaSucessoModal(null)} style={{ ...primaryBtn, width: '100%' }}>
+                  Nova Venda (Fechar)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<EstoqueApp />);
+  </script>
+</body>
+</html>
