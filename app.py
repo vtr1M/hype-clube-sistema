@@ -17,7 +17,7 @@ import secrets
 PORT = int(os.environ.get("PORT", 8080))
 DB_NAME = os.environ.get("DB_PATH", "hype_club.db")
 # Senha padrão de acesso (pode ser alterada via variável de ambiente no servidor)
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "hype123")
+ADMIN_PASSWORD = os.environ.get("1234", "hype123")
 
 # Armazena tokens de sessão válidos em memória
 ACTIVE_SESSIONS = set()
