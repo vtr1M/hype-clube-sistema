@@ -2,8 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hype Club - Sistema Online (PDV & Estoque)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hype Club" />
+  <title>Hype Club - PDV, Estoque & Clientes</title>
   
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,13 +28,16 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
     body {
       background-color: #0C0C0E;
       color: #F5F4F0;
-      font-family: 'Inter', -apple-system, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
-      padding: 16px;
+      padding: 12px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
       display: flex;
       justify-content: center;
     }
@@ -49,9 +55,58 @@
       clip: rect(0, 0, 0, 0);
       border: 0;
     }
+
+    /* Layout Responsivo Mobile / Desktop */
+    .pdv-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    .tabs-container {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+      background: #1A1A1E;
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid #2C2C31;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tabs-container::-webkit-scrollbar {
+      display: none;
+    }
+    .tab-btn {
+      flex: 1 0 auto;
+      white-space: nowrap;
+      min-height: 42px;
+    }
+
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 8px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-bottom: max(20px, env(safe-area-inset-bottom));
+      }
+      .pdv-layout {
+        grid-template-columns: 1fr;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+      }
+      .card-wrap {
+        padding: 1rem !important;
+      }
+    }
+
     ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
     }
     ::-webkit-scrollbar-track {
       background: #141417;
@@ -59,9 +114,6 @@
     ::-webkit-scrollbar-thumb {
       background: #2C2C31;
       border-radius: 3px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #3D3D44;
     }
   </style>
 </head>
@@ -245,32 +297,45 @@
 
       const [aba, setAba] = useState('pdv');
       const [itens, setItens] = useState([]);
+      const [clientes, setClientes] = useState([]);
       const [vendas, setVendas] = useState([]);
-      const [movimentos, setMovimentos] = useState([]);
       const [carregando, setCarregando] = useState(false);
       const [erro, setErro] = useState('');
       const [sucesso, setSucesso] = useState('');
 
+      // Estoque
       const [busca, setBusca] = useState('');
       const [filtroCategoria, setFiltroCategoria] = useState('');
       const [somenteEstoqueBaixo, setSomenteEstoqueBaixo] = useState(false);
-
       const [novo, setNovo] = useState({
         categoria: '', marca: '', modelo: '', cor: '', tamanho: 'M',
         quantidade: '', custo: '', venda: ''
       });
 
+      // Clientes & Devedores
+      const [buscaCliente, setBuscaCliente] = useState('');
+      const [clienteModal, setClienteModal] = useState(null); // { id, nome, contato, cpf_insta, observacoes }
+      const [clienteDetalheModal, setClienteDetalheModal] = useState(null); // Ver histórico e pendências de 1 cliente
+
+      // PDV
       const [pdvBusca, setPdvBusca] = useState('');
       const [carrinho, setCarrinho] = useState([]);
+      const [clienteSelecionadoId, setClienteSelecionadoId] = useState('');
       const [clienteNome, setClienteNome] = useState('');
       const [clienteContato, setClienteContato] = useState('');
+      const [tipoVenda, setTipoVenda] = useState('quitada'); // 'quitada' ou 'fiado'
       const [formaPagamento, setFormaPagamento] = useState('Pix (À vista)');
       const [desconto, setDesconto] = useState(0);
+      const [valorEntradaFiado, setValorEntradaFiado] = useState(0);
       const [obsVenda, setObsVenda] = useState('');
       const [finalizandoVenda, setFinalizandoVenda] = useState(false);
       const [vendaSucessoModal, setVendaSucessoModal] = useState(null);
 
-      // Wrapper autenticado de fetch
+      // Quitar / Abater Fiado Modal
+      const [pagarAbertoModal, setPagarAbertoModal] = useState(null); // { vendaId, cliente, total, pago, resto }
+      const [valorPagarInput, setValorPagarInput] = useState('');
+      const [formaPagarAberto, setFormaPagarAberto] = useState('Pix');
+
       async function apiFetch(url, options = {}) {
         const headers = options.headers || {};
         headers['X-Auth-Token'] = token;
@@ -319,14 +384,14 @@
         if (!token) return;
         setCarregando(true);
         try {
-          const [resItens, resVendas, resMovs] = await Promise.all([
+          const [resItens, resClientes, resVendas] = await Promise.all([
             apiFetch('/api/itens'),
-            apiFetch('/api/vendas'),
-            apiFetch('/api/movimentacoes')
+            apiFetch('/api/clientes'),
+            apiFetch('/api/vendas')
           ]);
           setItens(resItens || []);
+          setClientes(resClientes || []);
           setVendas(resVendas || []);
-          setMovimentos(resMovs || []);
         } catch (e) {
           setErro(e.message || 'Erro ao carregar dados do banco.');
         } finally {
@@ -339,6 +404,59 @@
           carregarDados();
         }
       }, [token]);
+
+      // Autocomplete / Seleção de cliente no PDV
+      function selecionarClientePDV(cliId) {
+        setClienteSelecionadoId(cliId);
+        if (!cliId) {
+          setClienteNome('');
+          setClienteContato('');
+          return;
+        }
+        const c = clientes.find(x => x.id === cliId);
+        if (c) {
+          setClienteNome(c.nome);
+          setClienteContato(c.contato || '');
+        }
+      }
+
+      // Salvar ou Editar Cliente
+      async function salvarCliente(e) {
+        if (e) e.preventDefault();
+        if (!clienteModal.nome) {
+          alert('Informe o nome do cliente.');
+          return;
+        }
+        try {
+          const res = await apiFetch('/api/clientes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(clienteModal)
+          });
+          if (res.status === 'success') {
+            setSucesso('Cliente salvo com sucesso!');
+            setTimeout(() => setSucesso(''), 3000);
+            setClienteModal(null);
+            await carregarDados();
+          }
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function removerCliente(id) {
+        if (!confirm('Deseja realmente remover este cliente do cadastro?')) return;
+        try {
+          await apiFetch('/api/clientes/remover', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+          });
+          await carregarDados();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
 
       // PDV Carrinho
       const subtotalCarrinho = useMemo(() => {
@@ -394,12 +512,20 @@
           alert('Adicione ao menos uma peça ao carrinho.');
           return;
         }
+        if (tipoVenda === 'fiado' && !clienteNome.trim()) {
+          alert('Para registrar uma venda em aberto / fiado, informe o nome do cliente.');
+          return;
+        }
+
         setFinalizandoVenda(true);
         try {
           const payload = {
+            cliente_id: clienteSelecionadoId || null,
             cliente_nome: clienteNome || 'Cliente Balcão',
             cliente_contato: clienteContato,
-            forma_pagamento: formaPagamento,
+            forma_pagamento: tipoVenda === 'fiado' ? `Fiado (${formaPagamento})` : formaPagamento,
+            status_pagamento: tipoVenda === 'fiado' ? (Number(valorEntradaFiado) > 0 ? 'Parcial' : 'Em Aberto') : 'Quitado',
+            valor_pago: tipoVenda === 'fiado' ? Number(valorEntradaFiado) || 0 : totalFinalCarrinho,
             carrinho: carrinho,
             desconto: Number(desconto) || 0,
             obs: obsVenda
@@ -415,13 +541,16 @@
               vendaId: res.venda_id,
               cliente: clienteNome || 'Cliente Balcão',
               total: res.valor_final,
-              forma: formaPagamento,
+              status: payload.status_pagamento,
+              forma: payload.forma_pagamento,
               itens: [...carrinho]
             });
             setCarrinho([]);
+            setClienteSelecionadoId('');
             setClienteNome('');
             setClienteContato('');
             setDesconto(0);
+            setValorEntradaFiado(0);
             setObsVenda('');
             await carregarDados();
           } else {
@@ -431,6 +560,37 @@
           alert(e.message || 'Erro ao finalizar venda.');
         } finally {
           setFinalizandoVenda(false);
+        }
+      }
+
+      // Quitar ou Abater valor em aberto
+      async function confirmarPagamentoAberto() {
+        if (!pagarAbertoModal) return;
+        const val = Number(valorPagarInput);
+        if (!val || val <= 0) {
+          alert('Informe um valor de pagamento válido.');
+          return;
+        }
+        try {
+          const res = await apiFetch('/api/vendas/pagar_aberto', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              venda_id: pagarAbertoModal.vendaId,
+              valor: val,
+              forma_pagamento: formaPagarAberto,
+              obs: 'Abatimento / Quitação de Fiado'
+            })
+          });
+          if (res.status === 'success') {
+            setSucesso(`Pagamento de ${fmtMoeda(val)} registrado com sucesso!`);
+            setTimeout(() => setSucesso(''), 3500);
+            setPagarAbertoModal(null);
+            setValorPagarInput('');
+            await carregarDados();
+          }
+        } catch (e) {
+          alert(e.message || 'Erro ao registrar pagamento.');
         }
       }
 
@@ -453,22 +613,34 @@
       }
 
       const itensParaPDV = useMemo(() => {
-        if (!pdvBusca) return itens.filter(i => i.quantidade > 0).slice(0, 15);
+        if (!pdvBusca) return itens.filter(i => i.quantidade > 0).slice(0, 25);
         const q = pdvBusca.toLowerCase();
         return itens.filter(i => {
           const texto = `${i.marca} ${i.modelo} ${i.cor} ${i.categoria} ${i.tamanho}`.toLowerCase();
           return texto.includes(q) && i.quantidade > 0;
-        }).slice(0, 20);
+        }).slice(0, 30);
       }, [itens, pdvBusca]);
 
+      // Métricas Financeiras
       const metricasVendas = useMemo(() => {
         const totalVendido = vendas.reduce((s, v) => s + (Number(v.valor_final) || 0), 0);
+        const totalRecebido = vendas.reduce((s, v) => s + (Number(v.valor_pago) || 0), 0);
+        const totalEmAberto = vendas.filter(v => v.status_pagamento !== 'Quitado').reduce((s, v) => s + (Number(v.valor_final) - Number(v.valor_pago)), 0);
         const totalQtdVendas = vendas.length;
-        const totalCartao = vendas.filter(v => v.forma_pagamento.includes('Cartão')).reduce((s, v) => s + Number(v.valor_final), 0);
-        const totalAvista = vendas.filter(v => v.forma_pagamento.includes('À vista') || v.forma_pagamento.includes('Dinheiro') || v.forma_pagamento.includes('Pix')).reduce((s, v) => s + Number(v.valor_final), 0);
-        return { totalVendido, totalQtdVendas, totalCartao, totalAvista };
+        return { totalVendido, totalRecebido, totalEmAberto, totalQtdVendas };
       }, [vendas]);
 
+      const clientesFiltrados = useMemo(() => {
+        if (!buscaCliente) return clientes;
+        const q = buscaCliente.toLowerCase();
+        return clientes.filter(c => 
+          c.nome.toLowerCase().includes(q) || 
+          (c.contato && c.contato.includes(q)) || 
+          (c.cpf_insta && c.cpf_insta.toLowerCase().includes(q))
+        );
+      }, [clientes, buscaCliente]);
+
+      // Cadastro de Peça Helpers
       const marcasDisponiveis = useMemo(() => {
         if (!novo.categoria) return [];
         const marcas = new Set(CATALOGO[novo.categoria].map(i => i.marca));
@@ -565,41 +737,41 @@
         }
       }
 
-      const fontBody = "'Inter', -apple-system, sans-serif";
+      const fontBody = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
       const fontDisplay = "'Archivo Black', 'Inter', sans-serif";
 
       const wrap = {
         fontFamily: fontBody, background: T.bgPage, color: T.textPrimary,
-        borderRadius: 16, padding: '1.5rem', width: '100%'
+        borderRadius: 16, width: '100%'
       };
 
       const inputBase = {
         width: '100%', background: '#141417', border: `1px solid ${T.border}`,
-        borderRadius: 8, color: T.textPrimary, fontFamily: fontBody,
-        fontSize: 13, padding: '9px 10px', outline: 'none'
+        borderRadius: 10, color: T.textPrimary, fontFamily: fontBody,
+        padding: '10px 12px', outline: 'none'
       };
 
       const selectBase = { ...inputBase, appearance: 'auto' };
-      const labelStyle = { fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, display: 'block', marginBottom: 6 };
-      const fieldWrap = { marginBottom: 14 };
+      const labelStyle = { fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, display: 'block', marginBottom: 5 };
+      const fieldWrap = { marginBottom: 12 };
 
       const ghostBtn = {
-        background: 'transparent', border: `1px solid ${T.border}`, borderRadius: 8,
+        background: 'transparent', border: `1px solid ${T.border}`, borderRadius: 10,
         color: T.textSecondary, fontFamily: fontBody, fontSize: 13, fontWeight: 500,
-        padding: '9px 14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
+        padding: '9px 13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40
       };
 
       const primaryBtn = {
-        background: T.gradient, border: 'none', borderRadius: 8, color: '#0C0C0E',
-        fontFamily: fontBody, fontSize: 13, fontWeight: 700, padding: '10px 18px', cursor: 'pointer',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6
+        background: T.gradient, border: 'none', borderRadius: 10, color: '#0C0C0E',
+        fontFamily: fontBody, fontSize: 14, fontWeight: 700, padding: '11px 16px', cursor: 'pointer',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44
       };
 
-      // TELA DE LOGIN (PROTEÇÃO POR SENHA)
+      // TELA DE LOGIN
       if (!token) {
         return (
-          <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: '2.5rem', maxWidth: 380, width: '100%', textAlign: 'center' }}>
+          <div style={{ minHeight: '85vh', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', padding: '12px' }}>
+            <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: '2rem 1.5rem', maxWidth: 360, width: '100%', textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
               <div style={{
                 width: 64, height: 64, borderRadius: '50%', margin: '0 auto 16px',
                 background: 'conic-gradient(from 200deg, #E91E8C, #FF6A00, #FFC107, #E91E8C)',
@@ -614,17 +786,17 @@
                 </div>
               </div>
 
-              <h2 style={{ fontSize: 20, fontFamily: fontDisplay, marginBottom: 4 }}>Acesso Restrito</h2>
-              <p style={{ fontSize: 13, color: T.textMuted, marginBottom: 20 }}>Digite a senha da loja para entrar</p>
+              <h2 style={{ fontSize: 19, fontFamily: fontDisplay, marginBottom: 4 }}>HYPE CLUB</h2>
+              <p style={{ fontSize: 13, color: T.textMuted, marginBottom: 20 }}>Digite a senha para acessar o sistema</p>
 
               <form onSubmit={fazerLogin}>
-                <div style={{ marginBottom: 14 }}>
+                <div style={{ marginBottom: 16 }}>
                   <input
                     type="password"
                     placeholder="Senha de acesso..."
                     value={senhaInput}
                     onChange={e => setSenhaInput(e.target.value)}
-                    style={{ ...inputBase, fontSize: 14, padding: '12px', textAlign: 'center' }}
+                    style={{ ...inputBase, textAlign: 'center', letterSpacing: 2, fontSize: 18 }}
                     autoFocus
                   />
                 </div>
@@ -636,7 +808,7 @@
                 <button
                   type="submit"
                   disabled={loadingLogin}
-                  style={{ ...primaryBtn, width: '100%', padding: '12px', fontSize: 14 }}
+                  style={{ ...primaryBtn, width: '100%' }}
                 >
                   <i className="ti ti-lock-open"></i> {loadingLogin ? 'Entrando...' : 'Entrar no Sistema'}
                 </button>
@@ -646,25 +818,27 @@
         );
       }
 
-      function TabButton({ tabKey, label, icon, badge }) {
+      function TabButton({ tabKey, label, icon, badge, badgeTone }) {
         const active = aba === tabKey;
+        const bTone = badgeTone === 'danger' ? T.danger : T.pink;
         return (
           <button
             onClick={() => setAba(tabKey)}
+            className="tab-btn"
             style={{
-              flex: '1 1 auto', padding: '12px 14px', fontSize: 12, fontWeight: 700,
+              padding: '10px 14px', fontSize: 12, fontWeight: 700,
               letterSpacing: '0.04em', textTransform: 'uppercase',
               background: active ? T.bgCardHover : 'transparent',
               border: active ? `1px solid ${T.borderStrong}` : `1px solid transparent`,
               borderRadius: 10, color: active ? T.textPrimary : T.textMuted,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
               cursor: 'pointer', fontFamily: fontBody, position: 'relative'
             }}
           >
             <i className={`ti ${icon}`} style={{ fontSize: 16 }}></i>
             {label}
             {badge !== undefined && (
-              <span style={{ background: T.pink, color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 800 }}>
+              <span style={{ background: bTone, color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 800 }}>
                 {badge}
               </span>
             )}
@@ -679,97 +853,102 @@
       }
 
       function StatCard({ label, value, sub, tone }) {
-        const toneColor = tone === 'warning' ? T.amber : tone === 'cyan' ? T.cyan : tone === 'success' ? T.success : T.textPrimary;
+        const toneColor = tone === 'warning' ? T.amber : tone === 'danger' ? T.danger : tone === 'cyan' ? T.cyan : tone === 'success' ? T.success : T.textPrimary;
         return (
           <div style={{
             background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12,
-            padding: '1rem 1.1rem', position: 'relative', overflow: 'hidden'
+            padding: '0.9rem 1rem', position: 'relative', overflow: 'hidden'
           }}>
             <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: T.gradient, opacity: tone ? 1 : 0.4 }} />
-            <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, margin: '4px 0 6px' }}>{label}</p>
-            <p style={{ fontSize: 22, fontWeight: 700, margin: 0, color: toneColor, fontFamily: fontDisplay }}>{value}</p>
-            {sub && <p style={{ fontSize: 11, color: T.textSecondary, margin: '4px 0 0' }}>{sub}</p>}
+            <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: T.textMuted, margin: '2px 0 4px' }}>{label}</p>
+            <p style={{ fontSize: 18, fontWeight: 700, margin: 0, color: toneColor, fontFamily: fontDisplay }}>{value}</p>
+            {sub && <p style={{ fontSize: 11, color: T.textSecondary, margin: '3px 0 0' }}>{sub}</p>}
           </div>
         );
       }
 
+      const totalDevedoresCount = clientes.filter(c => c.saldo_devedor > 0).length;
+
       return (
         <div style={wrap}>
           {/* Header Superior */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{
-                width: 48, height: 48, borderRadius: '50%', flexShrink: 0,
+                width: 42, height: 42, borderRadius: '50%', flexShrink: 0,
                 background: 'conic-gradient(from 200deg, #E91E8C, #FF6A00, #FFC107, #E91E8C)',
-                padding: 3, display: 'flex', alignItems: 'center', justifyContent: 'center'
+                padding: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
                 <div style={{
                   width: '100%', height: '100%', borderRadius: '50%', background: '#fff',
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'
                 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#111', lineHeight: 1 }}>hype.</span>
-                  <span style={{ fontSize: 6.5, color: '#111', letterSpacing: 2 }}>CLUB</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#111', lineHeight: 1 }}>hype.</span>
+                  <span style={{ fontSize: 5.5, color: '#111', letterSpacing: 1.5 }}>CLUB</span>
                 </div>
               </div>
               <div>
-                <p style={{ fontSize: 20, fontWeight: 400, margin: 0, fontFamily: fontDisplay }}>HYPE CLUB</p>
-                <p style={{ fontSize: 12, color: T.success, margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <p style={{ fontSize: 17, fontWeight: 400, margin: 0, fontFamily: fontDisplay }}>HYPE CLUB</p>
+                <p style={{ fontSize: 11, color: T.success, margin: '1px 0 0', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <i className="ti ti-shield-check"></i> Sistema Online Seguro
                 </p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={baixarBackup} style={ghostBtn}>
-                <i className="ti ti-download"></i> Backup (.json)
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button onClick={baixarBackup} style={{ ...ghostBtn, padding: '7px 10px', fontSize: 12 }}>
+                <i className="ti ti-download"></i> Backup
               </button>
-              <button onClick={fazerLogout} title="Sair do sistema" style={{ ...ghostBtn, color: T.danger }}>
+              <button onClick={fazerLogout} title="Sair" style={{ ...ghostBtn, padding: '7px 10px', color: T.danger, fontSize: 12 }}>
                 <i className="ti ti-logout"></i> Sair
               </button>
             </div>
           </div>
 
           {erro && (
-            <div style={{ background: 'rgba(255,90,90,0.1)', border: `1px solid ${T.danger}`, color: T.danger, padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+            <div style={{ background: 'rgba(255,90,90,0.1)', border: `1px solid ${T.danger}`, color: T.danger, padding: '8px 12px', borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
               {erro}
             </div>
           )}
 
           {sucesso && (
-            <div style={{ background: 'rgba(61,214,140,0.1)', border: `1px solid ${T.success}`, color: T.success, padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+            <div style={{ background: 'rgba(61,214,140,0.1)', border: `1px solid ${T.success}`, color: T.success, padding: '8px 12px', borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
               {sucesso}
             </div>
           )}
 
-          {/* Abas Principais */}
-          <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: T.bgCard, padding: 5, borderRadius: 12, border: `1px solid ${T.border}` }}>
-            <TabButton tabKey="pdv" label="Frente de Caixa (PDV)" icon="ti-shopping-cart" badge={carrinho.length > 0 ? carrinho.length : undefined} />
-            <TabButton tabKey="historico_vendas" label="Histórico de Vendas" icon="ti-receipt" badge={vendas.length} />
-            <TabButton tabKey="estoque" label="Estoque Geral" icon="ti-box" />
+          {/* Abas com Suporte a Clientes & Devedores */}
+          <div className="tabs-container">
+            <TabButton tabKey="pdv" label="PDV (Vendas)" icon="ti-shopping-cart" badge={carrinho.length > 0 ? carrinho.length : undefined} />
+            <TabButton tabKey="clientes" label="Clientes & Fiados" icon="ti-users" badge={totalDevedoresCount > 0 ? totalDevedoresCount : undefined} badgeTone="danger" />
+            <TabButton tabKey="historico_vendas" label="Histórico" icon="ti-receipt" badge={vendas.length} />
+            <TabButton tabKey="estoque" label="Estoque" icon="ti-box" />
             <TabButton tabKey="adicionar" label="Nova Peça" icon="ti-plus" />
           </div>
 
-          {/* 1. PDV */}
+          {/* ============================================================ */}
+          {/* 1. ABA PDV COM SELEÇÃO DE CLIENTE E FIADO                    */}
+          {/* ============================================================ */}
           {aba === 'pdv' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 16 }}>
-              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.25rem' }}>
-                <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <i className="ti ti-search" style={{ color: T.orange }}></i> Selecionar Peça p/ Venda
+            <div className="pdv-layout">
+              {/* Painel de Busca e Produtos */}
+              <div className="card-wrap" style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.2rem' }}>
+                <h3 style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="ti ti-search" style={{ color: T.orange }}></i> Buscar Peça p/ Venda
                 </h3>
 
                 <input
                   type="text"
-                  placeholder="Digitar marca, modelo, cor ou tamanho..."
+                  placeholder="Marca, modelo, cor ou tam..."
                   value={pdvBusca}
                   onChange={e => setPdvBusca(e.target.value)}
-                  style={{ ...inputBase, fontSize: 14, padding: '11px 12px', marginBottom: 12 }}
-                  autoFocus
+                  style={{ ...inputBase, marginBottom: 10 }}
                 />
 
-                <div style={{ maxHeight: 380, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ maxHeight: '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, WebkitOverflowScrolling: 'touch' }}>
                   {itensParaPDV.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: T.textMuted }}>
-                      Nenhuma peça encontrada com estoque disponível.
+                    <div style={{ textAlign: 'center', padding: '2rem 1rem', color: T.textMuted, fontSize: 13 }}>
+                      Nenhuma peça com estoque disponível.
                     </div>
                   ) : (
                     itensParaPDV.map(item => (
@@ -779,16 +958,14 @@
                         style={{
                           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                           background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10,
-                          padding: '10px 12px', cursor: 'pointer', transition: '0.15s'
+                          padding: '10px 12px', cursor: 'pointer'
                         }}
-                        onMouseEnter={e => e.currentTarget.style.borderColor = T.orange}
-                        onMouseLeave={e => e.currentTarget.style.borderColor = T.border}
                       >
-                        <div>
+                        <div style={{ flex: 1, paddingRight: 6 }}>
                           <div style={{ fontWeight: 600, fontSize: 13, color: T.textPrimary }}>
                             {item.marca} {item.modelo}
                           </div>
-                          <div style={{ fontSize: 12, color: T.textMuted }}>
+                          <div style={{ fontSize: 11, color: T.textMuted }}>
                             {item.categoria} · {item.cor} · <b style={{ color: T.textSecondary }}>Tam {item.tamanho}</b>
                           </div>
                         </div>
@@ -797,7 +974,7 @@
                             {fmtMoeda(item.venda)}
                           </div>
                           <div style={{ fontSize: 11, color: item.quantidade <= LIMITE_ESTOQUE_BAIXO ? T.amber : T.textMuted }}>
-                            Estoque: {item.quantidade} un.
+                            Estoque: {item.quantidade}
                           </div>
                         </div>
                       </div>
@@ -806,28 +983,29 @@
                 </div>
               </div>
 
-              {/* Carrinho */}
-              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              {/* Painel do Carrinho e Cliente */}
+              <div className="card-wrap" style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <i className="ti ti-shopping-cart" style={{ color: T.pink }}></i> Carrinho de Compras
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <h3 style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', color: T.textPrimary, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="ti ti-shopping-cart" style={{ color: T.pink }}></i> Carrinho ({carrinho.length})
                     </h3>
                     {carrinho.length > 0 && (
                       <button onClick={() => setCarrinho([])} style={{ background: 'transparent', border: 'none', color: T.danger, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>
-                        Limpar Carrinho
+                        Limpar
                       </button>
                     )}
                   </div>
 
-                  <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 14, borderBottom: `1px solid ${T.border}`, paddingBottom: 8 }}>
+                  {/* Lista de Itens */}
+                  <div style={{ maxHeight: '18vh', overflowY: 'auto', marginBottom: 10, borderBottom: `1px solid ${T.border}`, paddingBottom: 6 }}>
                     {carrinho.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: T.textMuted, fontSize: 13 }}>
-                        Nenhum item adicionado. Clique nos itens ao lado.
+                      <div style={{ textAlign: 'center', padding: '1.2rem 1rem', color: T.textMuted, fontSize: 13 }}>
+                        Toque nas peças ao lado para adicionar ao carrinho.
                       </div>
                     ) : (
                       carrinho.map(c => (
-                        <div key={c.itemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
+                        <div key={c.itemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0' }}>
                           <div style={{ flex: 1, paddingRight: 6 }}>
                             <div style={{ fontSize: 13, fontWeight: 600 }}>{c.nome}</div>
                             <div style={{ fontSize: 11, color: T.textMuted }}>{c.detalhe}</div>
@@ -839,16 +1017,16 @@
                               max={c.estoqueDisponivel}
                               value={c.quantidade}
                               onChange={e => alterarQtdCarrinho(c.itemId, e.target.value)}
-                              style={{ ...inputBase, width: 44, padding: '4px 6px', textAlign: 'center', fontSize: 12 }}
+                              style={{ ...inputBase, width: 44, padding: '5px', textAlign: 'center', fontSize: 13 }}
                             />
-                            <div style={{ width: 70, textAlign: 'right', fontSize: 13, fontWeight: 700 }}>
+                            <div style={{ width: 68, textAlign: 'right', fontSize: 13, fontWeight: 700 }}>
                               {fmtMoeda(c.preco * c.quantidade)}
                             </div>
                             <button
                               onClick={() => setCarrinho(carrinho.filter(i => i.itemId !== c.itemId))}
-                              style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer' }}
+                              style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer', padding: 4 }}
                             >
-                              <i className="ti ti-x"></i>
+                              <i className="ti ti-x" style={{ fontSize: 16 }}></i>
                             </button>
                           </div>
                         </div>
@@ -856,22 +1034,43 @@
                     )}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8, marginBottom: 10 }}>
-                    <div>
-                      <label style={labelStyle}>Nome do Cliente</label>
+                  {/* Seleção de Cliente Cadastrado ou Digitação Livre */}
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <label style={labelStyle}>Cliente da Venda</label>
+                      <button
+                        type="button"
+                        onClick={() => setClienteModal({ nome: '', contato: '', cpf_insta: '', observacoes: '' })}
+                        style={{ background: 'transparent', border: 'none', color: T.cyan, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
+                      >
+                        + Pré-Cadastrar Novo
+                      </button>
+                    </div>
+
+                    <select
+                      value={clienteSelecionadoId}
+                      onChange={e => selecionarClientePDV(e.target.value)}
+                      style={{ ...selectBase, marginBottom: 6 }}
+                    >
+                      <option value="">-- Selecionar Cliente Cadastrado (ou Digitar abaixo) --</option>
+                      {clientes.map(cli => (
+                        <option key={cli.id} value={cli.id}>
+                          {cli.nome} {cli.contato ? `(${cli.contato})` : ''} {cli.saldo_devedor > 0 ? `· Deve ${fmtMoeda(cli.saldo_devedor)}` : ''}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 6 }}>
                       <input
                         type="text"
-                        placeholder="Ex: João Silva"
+                        placeholder="Nome do cliente (ex: Balcão)"
                         value={clienteNome}
-                        onChange={e => setClienteNome(e.target.value)}
+                        onChange={e => { setClienteNome(e.target.value); setClienteSelecionadoId(''); }}
                         style={inputBase}
                       />
-                    </div>
-                    <div>
-                      <label style={labelStyle}>Contato</label>
                       <input
                         type="text"
-                        placeholder="(14) 99999-9999"
+                        placeholder="WhatsApp / Contato"
                         value={clienteContato}
                         onChange={e => setClienteContato(e.target.value)}
                         style={inputBase}
@@ -879,9 +1078,41 @@
                     </div>
                   </div>
 
-                  <div style={{ marginBottom: 12 }}>
-                    <label style={labelStyle}>Forma de Pagamento</label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                  {/* Tipo de Pagamento: Quitado ou Fiado (Em Aberto) */}
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={labelStyle}>Modalidade da Venda</label>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => setTipoVenda('quitada')}
+                        style={{
+                          background: tipoVenda === 'quitada' ? 'rgba(61,214,140,0.15)' : '#141417',
+                          border: tipoVenda === 'quitada' ? `1px solid ${T.success}` : `1px solid ${T.border}`,
+                          borderRadius: 8, padding: '8px', color: tipoVenda === 'quitada' ? T.success : T.textSecondary,
+                          fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                        }}
+                      >
+                        <i className="ti ti-check"></i> À Vista (Quitado)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTipoVenda('fiado')}
+                        style={{
+                          background: tipoVenda === 'fiado' ? 'rgba(255,90,90,0.15)' : '#141417',
+                          border: tipoVenda === 'fiado' ? `1px solid ${T.danger}` : `1px solid ${T.border}`,
+                          borderRadius: 8, padding: '8px', color: tipoVenda === 'fiado' ? T.danger : T.textSecondary,
+                          fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                        }}
+                      >
+                        <i className="ti ti-clock"></i> Em Aberto (Fiado)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Formas de Pagamento */}
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={labelStyle}>{tipoVenda === 'fiado' ? 'Forma de Pagto Prevista / Entrada' : 'Forma de Pagamento'}</label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
                       {FORMAS_PAGAMENTO.map(fp => {
                         const sel = formaPagamento === fp.id;
                         return (
@@ -892,12 +1123,12 @@
                             style={{
                               background: sel ? 'rgba(233,30,140,0.15)' : '#141417',
                               border: sel ? `1px solid ${T.pink}` : `1px solid ${T.border}`,
-                              borderRadius: 8, padding: '8px 4px', color: sel ? T.pink : T.textSecondary,
+                              borderRadius: 8, padding: '7px 2px', color: sel ? T.pink : T.textSecondary,
                               fontFamily: fontBody, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-                              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4
+                              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2
                             }}
                           >
-                            <i className={`ti ${fp.icon}`}></i>
+                            <i className={`ti ${fp.icon}`} style={{ fontSize: 15 }}></i>
                             {fp.label}
                           </button>
                         );
@@ -905,7 +1136,25 @@
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+                  {tipoVenda === 'fiado' && (
+                    <div style={{ background: 'rgba(255,90,90,0.08)', border: `1px solid ${T.danger}40`, borderRadius: 10, padding: '8px 10px', marginBottom: 10 }}>
+                      <label style={{ ...labelStyle, color: T.danger }}>Valor de Entrada Pago Hoje (R$)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="0,00 (se não deu entrada)"
+                        value={valorEntradaFiado}
+                        onChange={e => setValorEntradaFiado(e.target.value)}
+                        style={{ ...inputBase, background: '#0C0C0E' }}
+                      />
+                      <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>
+                        Saldo que ficará pendente: <b style={{ color: T.danger }}>{fmtMoeda(Math.max(0, totalFinalCarrinho - (Number(valorEntradaFiado) || 0)))}</b>
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 6, marginBottom: 10 }}>
                     <div>
                       <label style={labelStyle}>Desconto (R$)</label>
                       <input
@@ -918,10 +1167,10 @@
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Observação</label>
+                      <label style={labelStyle}>Observações</label>
                       <input
                         type="text"
-                        placeholder="Ex: parcelado..."
+                        placeholder="Ex: pagar dia 10..."
                         value={obsVenda}
                         onChange={e => setObsVenda(e.target.value)}
                         style={inputBase}
@@ -930,118 +1179,141 @@
                   </div>
                 </div>
 
-                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '12px 14px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.textMuted, marginBottom: 4 }}>
+                {/* Total e Botão */}
+                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '10px 12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.textMuted, marginBottom: 3 }}>
                     <span>Subtotal:</span>
                     <span>{fmtMoeda(subtotalCarrinho)}</span>
                   </div>
                   {Number(desconto) > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.danger, marginBottom: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.danger, marginBottom: 3 }}>
                       <span>Desconto:</span>
                       <span>- {fmtMoeda(desconto)}</span>
                     </div>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 700, margin: '8px 0 12px' }}>
-                    <span>Total a Pagar:</span>
-                    <span style={{ color: T.success, fontFamily: fontDisplay, fontSize: 24 }}>{fmtMoeda(totalFinalCarrinho)}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '6px 0 10px' }}>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>Total:</span>
+                    <span style={{ color: tipoVenda === 'fiado' ? T.danger : T.success, fontFamily: fontDisplay, fontSize: 20 }}>
+                      {fmtMoeda(totalFinalCarrinho)}
+                    </span>
                   </div>
 
                   <button
                     onClick={finalizarVenda}
                     disabled={finalizandoVenda || carrinho.length === 0}
-                    style={{ ...primaryBtn, width: '100%', padding: '13px', fontSize: 14 }}
+                    style={{ ...primaryBtn, width: '100%', background: tipoVenda === 'fiado' ? T.danger : T.gradient }}
                   >
                     <i className="ti ti-check"></i>
-                    {finalizandoVenda ? 'Gravando...' : 'Confirmar e Finalizar Venda'}
+                    {finalizandoVenda ? 'Gravando...' : (tipoVenda === 'fiado' ? 'Registrar Venda em Aberto (Fiado)' : 'Concluir Venda')}
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* 2. Histórico */}
-          {aba === 'historico_vendas' && (
+          {/* ============================================================ */}
+          {/* 2. ABA CLIENTES & CONTROLE DE FIADOS / DEVEDORES             */}
+          {/* ============================================================ */}
+          {aba === 'clientes' && (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 20 }}>
-                <StatCard label="Faturamento Total" value={fmtMoeda(metricasVendas.totalVendido)} tone="success" />
-                <StatCard label="Total de Vendas" value={`${metricasVendas.totalQtdVendas} vendas`} />
-                <StatCard label="Vendas À Vista / Pix" value={fmtMoeda(metricasVendas.totalAvista)} sub="Dinheiro & Pix" />
-                <StatCard label="Vendas no Cartão" value={fmtMoeda(metricasVendas.totalCartao)} tone="cyan" sub="Crédito & Débito" />
+              {/* Cards de Métricas de Fiado */}
+              <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 14 }}>
+                <StatCard label="Total a Receber (Fiado)" value={fmtMoeda(metricasVendas.totalEmAberto)} tone="danger" sub="Contas em Aberto" />
+                <StatCard label="Clientes com Dívida" value={`${totalDevedoresCount} clientes`} tone="warning" />
+                <StatCard label="Total de Clientes" value={`${clientes.length} cadastrados`} />
+                <StatCard label="Total Recebido" value={fmtMoeda(metricasVendas.totalRecebido)} tone="success" />
               </div>
 
-              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden' }}>
-                <div style={{ padding: '1rem 1.25rem', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase' }}>Registro de Vendas Online</h3>
-                  <span style={{ fontSize: 12, color: T.textMuted }}>{vendas.length} registros</span>
-                </div>
+              {/* Ações e Busca de Clientes */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  placeholder="Buscar cliente por nome, zap ou insta..."
+                  value={buscaCliente}
+                  onChange={e => setBuscaCliente(e.target.value)}
+                  style={{ ...inputBase, flex: '1 1 200px' }}
+                />
+                <button
+                  onClick={() => setClienteModal({ nome: '', contato: '', cpf_insta: '', observacoes: '' })}
+                  style={primaryBtn}
+                >
+                  <i className="ti ti-user-plus"></i> Novo Cliente
+                </button>
+              </div>
 
-                {vendas.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: T.textMuted }}>
-                    Nenhuma venda registrada ainda.
+              {/* Tabela de Clientes */}
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden' }}>
+                {clientesFiltrados.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '3rem 1rem', color: T.textMuted, fontSize: 13 }}>
+                    Nenhum cliente encontrado. Clique em "+ Novo Cliente" para cadastrar.
                   </div>
                 ) : (
-                  <div style={{ overflowX: 'auto' }}>
+                  <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                     <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
                       <thead>
                         <tr style={{ background: '#141417', borderBottom: `1px solid ${T.border}` }}>
-                          <th style={{ textAlign: 'left', padding: '12px 14px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Data / Hora</th>
-                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Cliente</th>
-                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Itens Vendidos</th>
-                          <th style={{ textAlign: 'left', padding: '12px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Pagamento</th>
-                          <th style={{ textAlign: 'right', padding: '12px 14px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Valor Total</th>
-                          <th style={{ padding: '12px 10px', width: 40 }}></th>
+                          <th style={{ textAlign: 'left', padding: '10px 12px', color: T.textMuted, textTransform: 'uppercase', fontSize: 11 }}>Cliente</th>
+                          <th style={{ textAlign: 'left', padding: '10px 8px', color: T.textMuted, textTransform: 'uppercase', fontSize: 11 }}>Contato / Info</th>
+                          <th style={{ textAlign: 'center', padding: '10px 8px', color: T.textMuted, textTransform: 'uppercase', fontSize: 11 }}>Compras</th>
+                          <th style={{ textAlign: 'right', padding: '10px 12px', color: T.textMuted, textTransform: 'uppercase', fontSize: 11 }}>Saldo Devedor</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Ações</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {vendas.map((v, idx) => (
-                          <tr key={v.id} style={{ borderBottom: idx === vendas.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
-                            <td style={{ padding: '12px 14px', color: T.textSecondary }}>
-                              <div style={{ fontWeight: 600, color: T.textPrimary }}>
-                                {new Date(v.data_hora).toLocaleDateString('pt-BR')}
-                              </div>
-                              <div style={{ fontSize: 11, color: T.textMuted }}>
-                                {new Date(v.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                              </div>
+                        {clientesFiltrados.map((cli, idx) => (
+                          <tr key={cli.id} style={{ borderBottom: idx === clientesFiltrados.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
+                            <td style={{ padding: '10px 12px' }}>
+                              <div style={{ fontWeight: 600, color: T.textPrimary, fontSize: 14 }}>{cli.nome}</div>
+                              {cli.observacoes && <div style={{ fontSize: 11, color: T.textMuted }}>{cli.observacoes}</div>}
                             </td>
-                            <td style={{ padding: '12px 10px' }}>
-                              <div style={{ fontWeight: 600, color: T.textPrimary }}>{v.cliente_nome}</div>
-                              {v.cliente_contato && <div style={{ fontSize: 11, color: T.textMuted }}>{v.cliente_contato}</div>}
+                            <td style={{ padding: '10px 8px' }}>
+                              <div style={{ color: T.textSecondary }}>{cli.contato || 'Sem contato'}</div>
+                              {cli.cpf_insta && <div style={{ fontSize: 11, color: T.textMuted }}>@{cli.cpf_insta}</div>}
                             </td>
-                            <td style={{ padding: '12px 10px' }}>
-                              {v.itens && v.itens.map((it, iIdx) => (
-                                <div key={iIdx} style={{ fontSize: 12, marginBottom: 2 }}>
-                                  <b style={{ color: T.orange }}>{it.quantidade}x</b> {it.marca} {it.modelo} <span style={{ color: T.textMuted }}>({it.cor} · {it.tamanho})</span>
-                                </div>
-                              ))}
-                              {v.obs && <div style={{ fontSize: 11, color: T.amber, marginTop: 4 }}>Obs: {v.obs}</div>}
-                            </td>
-                            <td style={{ padding: '12px 10px' }}>
-                              <span style={{
-                                display: 'inline-block',
-                                padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600,
-                                background: v.forma_pagamento.includes('Cartão') ? 'rgba(0,229,255,0.1)' : 'rgba(61,214,140,0.1)',
-                                color: v.forma_pagamento.includes('Cartão') ? T.cyan : T.success,
-                                border: `1px solid ${v.forma_pagamento.includes('Cartão') ? T.cyan : T.success}40`
-                              }}>
-                                {v.forma_pagamento}
+                            <td style={{ padding: '10px 8px', textAlign: 'center' }}>
+                              <span style={{ fontSize: 12, fontWeight: 600, color: T.textPrimary }}>
+                                {cli.total_compras || 0} pedido(s)
                               </span>
                             </td>
-                            <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                              <div style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary }}>
-                                {fmtMoeda(v.valor_final)}
-                              </div>
-                              {v.desconto > 0 && (
-                                <div style={{ fontSize: 11, color: T.danger }}>Desc: -{fmtMoeda(v.desconto)}</div>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              {cli.saldo_devedor > 0 ? (
+                                <span style={{
+                                  display: 'inline-block', padding: '3px 8px', borderRadius: 6,
+                                  background: 'rgba(255,90,90,0.15)', color: T.danger, fontWeight: 700, fontSize: 13,
+                                  border: `1px solid ${T.danger}40`
+                                }}>
+                                  Deve {fmtMoeda(cli.saldo_devedor)}
+                                </span>
+                              ) : (
+                                <span style={{ color: T.success, fontSize: 12, fontWeight: 600 }}>
+                                  Quitado (R$ 0,00)
+                                </span>
                               )}
                             </td>
-                            <td style={{ padding: '12px 10px', textAlign: 'right' }}>
-                              <button
-                                title="Estornar venda"
-                                onClick={() => cancelarVenda(v.id)}
-                                style={{ ...ghostBtn, padding: '6px 8px', color: T.textMuted }}
-                              >
-                                <i className="ti ti-rotate-clockwise"></i>
-                              </button>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <div style={{ display: 'inline-flex', gap: 6 }}>
+                                <button
+                                  title="Ver compras e dívidas deste cliente"
+                                  onClick={() => setClienteDetalheModal(cli)}
+                                  style={{ ...ghostBtn, padding: '5px 8px', minHeight: 32, fontSize: 12, color: T.cyan }}
+                                >
+                                  <i className="ti ti-receipt"></i> Histórico
+                                </button>
+                                <button
+                                  title="Editar cadastro"
+                                  onClick={() => setClienteModal(cli)}
+                                  style={{ ...ghostBtn, padding: '5px 8px', minHeight: 32, fontSize: 12 }}
+                                >
+                                  <i className="ti ti-edit"></i>
+                                </button>
+                                <button
+                                  title="Remover cliente"
+                                  onClick={() => removerCliente(cli.id)}
+                                  style={{ ...ghostBtn, padding: '5px 8px', minHeight: 32, fontSize: 12, color: T.danger }}
+                                >
+                                  <i className="ti ti-trash"></i>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1053,24 +1325,147 @@
             </div>
           )}
 
-          {/* 3. Estoque */}
-          {aba === 'estoque' && (
+          {/* ============================================================ */}
+          {/* 3. HISTÓRICO DE VENDAS COM QUITAÇÃO DE FIADO                 */}
+          {/* ============================================================ */}
+          {aba === 'historico_vendas' && (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 20 }}>
-                <StatCard label="Peças em estoque" value={totaisEstoque.totalPecas} />
-                <StatCard label="Valor em custo" value={fmtMoeda(totaisEstoque.valorCusto)} />
-                <StatCard label="Valor em venda" value={fmtMoeda(totaisEstoque.valorVenda)} />
-                <StatCard label="Estoque baixo" value={totaisEstoque.baixoEstoque} tone={totaisEstoque.baixoEstoque > 0 ? 'warning' : undefined} />
+              <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 14 }}>
+                <StatCard label="Total Vendido" value={fmtMoeda(metricasVendas.totalVendido)} tone="success" />
+                <StatCard label="Total Recebido" value={fmtMoeda(metricasVendas.totalRecebido)} sub="No Caixa" />
+                <StatCard label="A Receber (Fiado)" value={fmtMoeda(metricasVendas.totalEmAberto)} tone="danger" />
+                <StatCard label="Qtd Vendas" value={`${metricasVendas.totalQtdVendas} vendas`} />
               </div>
 
-              <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden' }}>
+                <div style={{ padding: '0.9rem 1rem', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase' }}>Registro de Vendas</h3>
+                  <span style={{ fontSize: 11, color: T.textMuted }}>{vendas.length} vendas</span>
+                </div>
+
+                {vendas.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '3rem 1rem', color: T.textMuted, fontSize: 13 }}>
+                    Nenhuma venda registrada ainda.
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ background: '#141417', borderBottom: `1px solid ${T.border}` }}>
+                          <th style={{ textAlign: 'left', padding: '10px', color: T.textMuted, textTransform: 'uppercase' }}>Data</th>
+                          <th style={{ textAlign: 'left', padding: '10px', color: T.textMuted, textTransform: 'uppercase' }}>Cliente / Itens</th>
+                          <th style={{ textAlign: 'left', padding: '10px', color: T.textMuted, textTransform: 'uppercase' }}>Status / Pagto</th>
+                          <th style={{ textAlign: 'right', padding: '10px', color: T.textMuted, textTransform: 'uppercase' }}>Total / Aberto</th>
+                          <th style={{ padding: '10px', textAlign: 'right' }}>Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {vendas.map((v, idx) => {
+                          const resto = Math.max(0, v.valor_final - (v.valor_pago || 0));
+                          const isAberto = v.status_pagamento !== 'Quitado';
+
+                          return (
+                            <tr key={v.id} style={{ borderBottom: idx === vendas.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
+                              <td style={{ padding: '10px', color: T.textSecondary, whiteSpace: 'nowrap' }}>
+                                <div style={{ fontWeight: 600, color: T.textPrimary }}>
+                                  {new Date(v.data_hora).toLocaleDateString('pt-BR')}
+                                </div>
+                                <div style={{ fontSize: 10, color: T.textMuted }}>
+                                  {new Date(v.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                              </td>
+                              <td style={{ padding: '10px' }}>
+                                <div style={{ fontWeight: 700, color: T.textPrimary, fontSize: 13 }}>{v.cliente_nome}</div>
+                                {v.itens && v.itens.map((it, iIdx) => (
+                                  <div key={iIdx} style={{ fontSize: 11, color: T.textMuted, marginTop: 1 }}>
+                                    <span style={{ color: T.orange }}>{it.quantidade}x</span> {it.marca} {it.modelo} ({it.cor} - {it.tamanho})
+                                  </div>
+                                ))}
+                                {v.obs && <div style={{ fontSize: 10, color: T.amber, marginTop: 3 }}>Obs: {v.obs}</div>}
+                              </td>
+                              <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                                <span style={{
+                                  display: 'inline-block',
+                                  padding: '3px 7px', borderRadius: 6, fontSize: 10, fontWeight: 700,
+                                  background: isAberto ? 'rgba(255,90,90,0.15)' : 'rgba(61,214,140,0.15)',
+                                  color: isAberto ? T.danger : T.success,
+                                  border: `1px solid ${isAberto ? T.danger : T.success}40`,
+                                  marginBottom: 3
+                                }}>
+                                  {v.status_pagamento}
+                                </span>
+                                <div style={{ fontSize: 10, color: T.textMuted }}>{v.forma_pagamento}</div>
+                              </td>
+                              <td style={{ padding: '10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                <div style={{ fontSize: 13, fontWeight: 700, color: T.textPrimary }}>
+                                  {fmtMoeda(v.valor_final)}
+                                </div>
+                                {isAberto && (
+                                  <div style={{ fontSize: 11, color: T.danger, fontWeight: 600 }}>
+                                    Falta: {fmtMoeda(resto)}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ padding: '10px', textAlign: 'right' }}>
+                                <div style={{ display: 'inline-flex', gap: 6 }}>
+                                  {isAberto && (
+                                    <button
+                                      title="Dar baixa / Receber pagamento"
+                                      onClick={() => {
+                                        setPagarAbertoModal({
+                                          vendaId: v.id,
+                                          cliente: v.cliente_nome,
+                                          total: v.valor_final,
+                                          pago: v.valor_pago,
+                                          resto: resto
+                                        });
+                                        setValorPagarInput(resto);
+                                      }}
+                                      style={{ ...ghostBtn, padding: '4px 8px', minHeight: 30, background: 'rgba(61,214,140,0.15)', color: T.success, borderColor: `${T.success}60`, fontSize: 11, fontWeight: 700 }}
+                                    >
+                                      <i className="ti ti-cash"></i> Quitar
+                                    </button>
+                                  )}
+                                  <button
+                                    title="Estornar venda"
+                                    onClick={() => cancelarVenda(v.id)}
+                                    style={{ ...ghostBtn, padding: '4px 6px', minHeight: 30, color: T.textMuted }}
+                                  >
+                                    <i className="ti ti-rotate-clockwise" style={{ fontSize: 14 }}></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* 4. ABA ESTOQUE                                               */}
+          {/* ============================================================ */}
+          {aba === 'estoque' && (
+            <div>
+              <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 14 }}>
+                <StatCard label="Total Peças" value={totaisEstoque.totalPecas} />
+                <StatCard label="Valor Custo" value={fmtMoeda(totaisEstoque.valorCusto)} />
+                <StatCard label="Valor Venda" value={fmtMoeda(totaisEstoque.valorVenda)} />
+                <StatCard label="Estoque Baixo" value={totaisEstoque.baixoEstoque} tone={totaisEstoque.baixoEstoque > 0 ? 'warning' : undefined} />
+              </div>
+
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
                 <input
-                  type="text" placeholder="Buscar marca, modelo, cor…"
+                  type="text" placeholder="Buscar peça..."
                   value={busca} onChange={e => setBusca(e.target.value)}
-                  style={{ ...inputBase, flex: '1 1 200px' }}
+                  style={{ ...inputBase, flex: '1 1 180px' }}
                 />
-                <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)} style={{ ...selectBase, minWidth: 150, width: 'auto' }}>
-                  <option value="">Todas categorias</option>
+                <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)} style={{ ...selectBase, width: 'auto', minWidth: 140 }}>
+                  <option value="">Categorias</option>
                   {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <button
@@ -1086,16 +1481,15 @@
                 </button>
               </div>
 
-              <div style={{ overflowX: 'auto', border: `1px solid ${T.border}`, borderRadius: 12 }}>
-                <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+              <div style={{ overflowX: 'auto', border: `1px solid ${T.border}`, borderRadius: 12, WebkitOverflowScrolling: 'touch' }}>
+                <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ borderBottom: `1px solid ${T.border}`, background: T.bgCard }}>
-                      <th style={{ textAlign: 'left', padding: '10px 10px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Peça</th>
-                      <th style={{ textAlign: 'left', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Tam.</th>
-                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Qtd.</th>
-                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Custo (R$)</th>
-                      <th style={{ textAlign: 'right', padding: '10px 6px', color: T.textMuted, fontSize: 11, textTransform: 'uppercase' }}>Venda (R$)</th>
-                      <th style={{ padding: '10px 10px' }}></th>
+                      <th style={{ textAlign: 'left', padding: '8px 10px', color: T.textMuted, textTransform: 'uppercase' }}>Peça</th>
+                      <th style={{ textAlign: 'left', padding: '8px 4px', color: T.textMuted, textTransform: 'uppercase' }}>Tam</th>
+                      <th style={{ textAlign: 'right', padding: '8px 4px', color: T.textMuted, textTransform: 'uppercase' }}>Qtd</th>
+                      <th style={{ textAlign: 'right', padding: '8px 4px', color: T.textMuted, textTransform: 'uppercase' }}>Venda</th>
+                      <th style={{ padding: '8px 10px' }}></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1103,47 +1497,40 @@
                       <tr key={i.id} style={{ borderBottom: idx === itensFiltrados.length - 1 ? 'none' : `1px solid ${T.border}`, background: T.bgPage }}>
                         <td style={{ padding: '8px 10px' }}>
                           <div style={{ fontWeight: 600 }}>{i.marca} {i.modelo}</div>
-                          <div style={{ color: T.textMuted, fontSize: 12 }}>{i.categoria} · {i.cor}</div>
+                          <div style={{ color: T.textMuted, fontSize: 11 }}>{i.categoria} · {i.cor}</div>
                         </td>
-                        <td style={{ padding: '4px 4px' }}>
+                        <td style={{ padding: '4px 2px' }}>
                           <select
                             value={i.tamanho}
                             onChange={e => atualizarItem(i.id, 'tamanho', e.target.value)}
-                            style={{ ...selectBase, width: 72, fontSize: 12, padding: '5px 6px' }}
+                            style={{ ...selectBase, width: 66, fontSize: 12, padding: '4px' }}
                           >
                             {TAMANHOS.map(t => <option key={t} value={t}>{t}</option>)}
                           </select>
                         </td>
-                        <td style={{ padding: '4px 4px' }}>
+                        <td style={{ padding: '4px 2px' }}>
                           <input
                             type="number" min="0" step="1" value={i.quantidade}
                             onChange={e => atualizarItem(i.id, 'quantidade', Math.max(0, parseInt(e.target.value) || 0))}
                             style={{
-                              ...inputBase, width: 56, padding: '5px 6px', textAlign: 'right',
+                              ...inputBase, width: 50, padding: '4px', textAlign: 'right',
                               color: i.quantidade === 0 ? T.danger : i.quantidade <= LIMITE_ESTOQUE_BAIXO ? T.amber : T.textPrimary
                             }}
                           />
                         </td>
-                        <td style={{ padding: '4px 4px' }}>
-                          <input
-                            type="number" min="0" step="0.01" value={i.custo}
-                            onChange={e => atualizarItem(i.id, 'custo', Math.max(0, parseFloat(e.target.value) || 0))}
-                            style={{ ...inputBase, width: 74, padding: '5px 6px', textAlign: 'right' }}
-                          />
-                        </td>
-                        <td style={{ padding: '4px 4px' }}>
+                        <td style={{ padding: '4px 2px' }}>
                           <input
                             type="number" min="0" step="0.01" value={i.venda}
                             onChange={e => atualizarItem(i.id, 'venda', Math.max(0, parseFloat(e.target.value) || 0))}
-                            style={{ ...inputBase, width: 74, padding: '5px 6px', textAlign: 'right' }}
+                            style={{ ...inputBase, width: 68, padding: '4px', textAlign: 'right' }}
                           />
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'right' }}>
                           <button
                             onClick={() => removerItem(i.id)}
-                            style={{ ...ghostBtn, padding: '5px 8px', color: T.textMuted }}
+                            style={{ ...ghostBtn, padding: '4px 6px', minHeight: 28, color: T.textMuted }}
                           >
-                            <i className="ti ti-trash"></i>
+                            <i className="ti ti-trash" style={{ fontSize: 14 }}></i>
                           </button>
                         </td>
                       </tr>
@@ -1154,11 +1541,13 @@
             </div>
           )}
 
-          {/* 4. Cadastro */}
+          {/* ============================================================ */}
+          {/* 5. ABA NOVA PEÇA                                             */}
+          {/* ============================================================ */}
           {aba === 'adicionar' && (
-            <div style={{ maxWidth: 460, background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.5rem', margin: '0 auto' }}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, textTransform: 'uppercase', marginBottom: 14 }}>
-                Cadastrar Nova Peça no Estoque
+            <div style={{ maxWidth: 440, background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: '1.2rem', margin: '0 auto' }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', marginBottom: 12 }}>
+                Cadastrar Nova Peça
               </h3>
 
               <div style={fieldWrap}>
@@ -1212,43 +1601,290 @@
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 14 }}>
                 <div>
-                  <label style={labelStyle}>Qtd.</label>
+                  <label style={labelStyle}>Qtd</label>
                   <input type="number" min="0" step="1" value={novo.quantidade} onChange={e => setNovo({ ...novo, quantidade: e.target.value })} placeholder="0" style={inputBase} />
                 </div>
                 <div>
-                  <label style={labelStyle}>Custo (R$)</label>
+                  <label style={labelStyle}>Custo</label>
                   <input type="number" min="0" step="0.01" value={novo.custo} onChange={e => setNovo({ ...novo, custo: e.target.value })} placeholder="0,00" style={inputBase} />
                 </div>
                 <div>
-                  <label style={labelStyle}>Venda (R$)</label>
+                  <label style={labelStyle}>Venda</label>
                   <input type="number" min="0" step="0.01" value={novo.venda} onChange={e => setNovo({ ...novo, venda: e.target.value })} placeholder="0,00" style={inputBase} />
                 </div>
               </div>
 
-              <button onClick={adicionarItem} style={{ ...primaryBtn, width: '100%', padding: '12px' }}>
-                <i className="ti ti-plus"></i> Salvar no Banco
+              <button onClick={adicionarItem} style={{ ...primaryBtn, width: '100%' }}>
+                <i className="ti ti-plus"></i> Salvar Peça
               </button>
             </div>
           )}
 
-          {/* Modal Venda Realizada */}
+          {/* ============================================================ */}
+          {/* MODAL: PRÉ-CADASTRO / EDITAR CLIENTE                         */}
+          {/* ============================================================ */}
+          {clienteModal && (
+            <div style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: '16px'
+            }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: '1.5rem', maxWidth: 400, width: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, fontFamily: fontDisplay }}>
+                    {clienteModal.id ? 'Editar Cliente' : 'Novo Cliente'}
+                  </h3>
+                  <button onClick={() => setClienteModal(null)} style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer' }}>
+                    <i className="ti ti-x" style={{ fontSize: 20 }}></i>
+                  </button>
+                </div>
+
+                <form onSubmit={salvarCliente}>
+                  <div style={fieldWrap}>
+                    <label style={labelStyle}>Nome Completo *</label>
+                    <input
+                      type="text"
+                      placeholder="Nome do cliente"
+                      value={clienteModal.nome}
+                      onChange={e => setClienteModal({ ...clienteModal, nome: e.target.value })}
+                      style={inputBase}
+                      required
+                      autoFocus
+                    />
+                  </div>
+
+                  <div style={fieldWrap}>
+                    <label style={labelStyle}>WhatsApp / Celular</label>
+                    <input
+                      type="text"
+                      placeholder="(14) 99999-9999"
+                      value={clienteModal.contato}
+                      onChange={e => setClienteModal({ ...clienteModal, contato: e.target.value })}
+                      style={inputBase}
+                    />
+                  </div>
+
+                  <div style={fieldWrap}>
+                    <label style={labelStyle}>Instagram / CPF / Apelido</label>
+                    <input
+                      type="text"
+                      placeholder="@perfil ou CPF"
+                      value={clienteModal.cpf_insta}
+                      onChange={e => setClienteModal({ ...clienteModal, cpf_insta: e.target.value })}
+                      style={inputBase}
+                    />
+                  </div>
+
+                  <div style={fieldWrap}>
+                    <label style={labelStyle}>Observações (Endereço, dia de pagto...)</label>
+                    <textarea
+                      placeholder="Ex: Paga sempre dia 15, mora no centro..."
+                      value={clienteModal.observacoes}
+                      onChange={e => setClienteModal({ ...clienteModal, observacoes: e.target.value })}
+                      style={{ ...inputBase, minHeight: 60, resize: 'vertical' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                    <button type="button" onClick={() => setClienteModal(null)} style={{ ...ghostBtn, flex: 1 }}>
+                      Cancelar
+                    </button>
+                    <button type="submit" style={{ ...primaryBtn, flex: 1.2 }}>
+                      <i className="ti ti-check"></i> Salvar Cliente
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* MODAL: HISTÓRICO E DETALHES DO CLIENTE                       */}
+          {/* ============================================================ */}
+          {clienteDetalheModal && (
+            <div style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: '16px'
+            }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: '1.5rem', maxWidth: 520, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, fontFamily: fontDisplay }}>{clienteDetalheModal.nome}</h3>
+                    <p style={{ fontSize: 12, color: T.textMuted }}>{clienteDetalheModal.contato || 'Sem telefone'} {clienteDetalheModal.cpf_insta ? `· @${clienteDetalheModal.cpf_insta}` : ''}</p>
+                  </div>
+                  <button onClick={() => setClienteDetalheModal(null)} style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer' }}>
+                    <i className="ti ti-x" style={{ fontSize: 20 }}></i>
+                  </button>
+                </div>
+
+                <div style={{ background: clienteDetalheModal.saldo_devedor > 0 ? 'rgba(255,90,90,0.1)' : 'rgba(61,214,140,0.1)', border: `1px solid ${clienteDetalheModal.saldo_devedor > 0 ? T.danger : T.success}40`, borderRadius: 10, padding: '10px 14px', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <span style={{ fontSize: 11, textTransform: 'uppercase', color: T.textMuted, fontWeight: 600 }}>Saldo em Aberto (Fiado):</span>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: clienteDetalheModal.saldo_devedor > 0 ? T.danger : T.success, fontFamily: fontDisplay }}>
+                      {fmtMoeda(clienteDetalheModal.saldo_devedor)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <span style={{ fontSize: 11, textTransform: 'uppercase', color: T.textMuted, fontWeight: 600 }}>Total Comprado:</span>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary }}>
+                      {fmtMoeda(clienteDetalheModal.total_gasto)}
+                    </div>
+                  </div>
+                </div>
+
+                <h4 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: T.textMuted, marginBottom: 8 }}>Histórico de Compras</h4>
+
+                <div style={{ overflowY: 'auto', flex: 1, paddingRight: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {vendas.filter(v => v.cliente_id === clienteDetalheModal.id || v.cliente_nome === clienteDetalheModal.nome).length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '1.5rem 0', color: T.textMuted, fontSize: 12 }}>Nenhuma compra registrada para este cliente.</div>
+                  ) : (
+                    vendas.filter(v => v.cliente_id === clienteDetalheModal.id || v.cliente_nome === clienteDetalheModal.nome).map(v => {
+                      const resto = Math.max(0, v.valor_final - (v.valor_pago || 0));
+                      const isAberto = v.status_pagamento !== 'Quitado';
+
+                      return (
+                        <div key={v.id} style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '10px 12px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                            <span style={{ fontSize: 11, color: T.textMuted }}>{new Date(v.data_hora).toLocaleDateString('pt-BR')} {new Date(v.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span style={{
+                              padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700,
+                              background: isAberto ? 'rgba(255,90,90,0.15)' : 'rgba(61,214,140,0.15)',
+                              color: isAberto ? T.danger : T.success
+                            }}>
+                              {v.status_pagamento}
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: 12, color: T.textSecondary, marginBottom: 4 }}>
+                            {v.itens && v.itens.map((it, idx) => (
+                              <span key={idx}>{it.quantidade}x {it.marca} {it.modelo} ({it.cor}) {idx < v.itens.length - 1 ? ' · ' : ''}</span>
+                            ))}
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: `1px solid ${T.border}`, paddingTop: 6, marginTop: 4 }}>
+                            <div style={{ fontSize: 11, color: T.textMuted }}>
+                              Total: <b>{fmtMoeda(v.valor_final)}</b> {isAberto && <span style={{ color: T.danger }}>(Pendente: {fmtMoeda(resto)})</span>}
+                            </div>
+                            {isAberto && (
+                              <button
+                                onClick={() => {
+                                  setClienteDetalheModal(null);
+                                  setPagarAbertoModal({
+                                    vendaId: v.id,
+                                    cliente: v.cliente_nome,
+                                    total: v.valor_final,
+                                    pago: v.valor_pago,
+                                    resto: resto
+                                  });
+                                  setValorPagarInput(resto);
+                                }}
+                                style={{ ...ghostBtn, padding: '3px 8px', minHeight: 26, fontSize: 11, color: T.success, borderColor: `${T.success}60` }}
+                              >
+                                Dar Baixa
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <button onClick={() => setClienteDetalheModal(null)} style={{ ...ghostBtn, marginTop: 14 }}>
+                  Fechar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* MODAL: QUITAR / ABATER VALOR EM ABERTO                       */}
+          {/* ============================================================ */}
+          {pagarAbertoModal && (
+            <div style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: '16px'
+            }}>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.success}`, borderRadius: 16, padding: '1.5rem', maxWidth: 380, width: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, fontFamily: fontDisplay }}>Receber / Quitar Fiado</h3>
+                  <button onClick={() => setPagarAbertoModal(null)} style={{ background: 'transparent', border: 'none', color: T.textMuted, cursor: 'pointer' }}>
+                    <i className="ti ti-x" style={{ fontSize: 20 }}></i>
+                  </button>
+                </div>
+
+                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '10px 12px', marginBottom: 12, fontSize: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: T.textMuted }}>Cliente:</span>
+                    <b>{pagarAbertoModal.cliente}</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: T.textMuted }}>Valor Total da Venda:</span>
+                    <span>{fmtMoeda(pagarAbertoModal.total)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: T.danger, fontWeight: 700 }}>
+                    <span>Saldo Pendente:</span>
+                    <span>{fmtMoeda(pagarAbertoModal.resto)}</span>
+                  </div>
+                </div>
+
+                <div style={fieldWrap}>
+                  <label style={labelStyle}>Valor a Receber Agora (R$)</label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    max={pagarAbertoModal.resto}
+                    step="0.01"
+                    value={valorPagarInput}
+                    onChange={e => setValorPagarInput(e.target.value)}
+                    style={{ ...inputBase, fontSize: 18, fontWeight: 700, textAlign: 'center', color: T.success }}
+                    autoFocus
+                  />
+                </div>
+
+                <div style={fieldWrap}>
+                  <label style={labelStyle}>Forma de Pagamento</label>
+                  <select
+                    value={formaPagarAberto}
+                    onChange={e => setFormaPagarAberto(e.target.value)}
+                    style={selectBase}
+                  >
+                    <option value="Pix">Pix</option>
+                    <option value="Dinheiro">Dinheiro</option>
+                    <option value="Cartão de Débito">Cartão de Débito</option>
+                    <option value="Cartão de Crédito">Cartão de Crédito</option>
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                  <button type="button" onClick={() => setPagarAbertoModal(null)} style={{ ...ghostBtn, flex: 1 }}>
+                    Cancelar
+                  </button>
+                  <button type="button" onClick={confirmarPagamentoAberto} style={{ ...primaryBtn, flex: 1.2 }}>
+                    <i className="ti ti-check"></i> Confirmar Baixa
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL VENDA CONCLUÍDA */}
           {vendaSucessoModal && (
             <div style={{
               position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999
+              background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: '16px'
             }}>
-              <div style={{ background: T.bgCard, border: `1px solid ${T.success}`, borderRadius: 16, padding: '2rem', maxWidth: 420, width: '90%', textAlign: 'center' }}>
-                <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(61,214,140,0.15)', color: T.success, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                  <i className="ti ti-check" style={{ fontSize: 32 }}></i>
+              <div style={{ background: T.bgCard, border: `1px solid ${T.success}`, borderRadius: 16, padding: '1.5rem', maxWidth: 360, width: '100%', textAlign: 'center' }}>
+                <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(61,214,140,0.15)', color: T.success, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+                  <i className="ti ti-check" style={{ fontSize: 28 }}></i>
                 </div>
-                <h2 style={{ fontSize: 18, fontFamily: fontDisplay, marginBottom: 6 }}>Venda Realizada!</h2>
-                <p style={{ fontSize: 13, color: T.textSecondary, marginBottom: 16 }}>
-                  Venda gravada com sucesso e estoque atualizado.
+                <h2 style={{ fontSize: 17, fontFamily: fontDisplay, marginBottom: 4 }}>Venda Gravada!</h2>
+                <p style={{ fontSize: 12, color: T.textSecondary, marginBottom: 14 }}>
+                  Status: <b>{vendaSucessoModal.status}</b>
                 </p>
 
-                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '12px', textAlign: 'left', marginBottom: 18, fontSize: 13 }}>
+                <div style={{ background: '#141417', border: `1px solid ${T.border}`, borderRadius: 10, padding: '10px 12px', textAlign: 'left', marginBottom: 14, fontSize: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     <span style={{ color: T.textMuted }}>Cliente:</span>
                     <b>{vendaSucessoModal.cliente}</b>
@@ -1258,13 +1894,13 @@
                     <b style={{ color: T.cyan }}>{vendaSucessoModal.forma}</b>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `1px solid ${T.border}`, paddingTop: 6, marginTop: 6 }}>
-                    <span style={{ color: T.textMuted }}>Total Pago:</span>
-                    <b style={{ color: T.success, fontSize: 16 }}>{fmtMoeda(vendaSucessoModal.total)}</b>
+                    <span style={{ color: T.textMuted }}>Total:</span>
+                    <b style={{ color: T.success, fontSize: 15 }}>{fmtMoeda(vendaSucessoModal.total)}</b>
                   </div>
                 </div>
 
                 <button onClick={() => setVendaSucessoModal(null)} style={{ ...primaryBtn, width: '100%' }}>
-                  Nova Venda (Fechar)
+                  Nova Venda
                 </button>
               </div>
             </div>
